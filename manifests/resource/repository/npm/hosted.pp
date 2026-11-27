@@ -14,7 +14,8 @@
 # @param component_proprietary_components
 #   Components in this repository count as proprietary for namespace conflict attacks (requires Sonatype Nexus Firewall).
 # @param cleanup_policy_names
-#   Apply a list of cleanup policies to the repository. If a cleanup policy doesn't exist, nothing happens.
+#   Apply a list of cleanup policies to the repository. Nexus refuses a policy that does not exist:
+#   the nexus_cleanup_policy resources named here are applied first (see nexus_repository).
 #
 # @example
 #   nexus::resource::repository::npm::hosted { 'npm-hosted': }
@@ -24,7 +25,7 @@ define nexus::resource::repository::npm::hosted (
   Boolean $online = true,
   String[1] $storage_blob_store_name = $title,
   Boolean $storage_strict_content_type_validation = true,
-  Enum['allow', 'allow_once', 'deny'] $storage_write_policy = 'allow_once',
+  Enum['allow', 'allow_once', 'deny', 'ALLOW', 'ALLOW_ONCE', 'DENY'] $storage_write_policy = 'ALLOW_ONCE',
   Boolean $component_proprietary_components = true,
   Array[String[1]] $cleanup_policy_names = [],
 ) {
@@ -37,7 +38,7 @@ define nexus::resource::repository::npm::hosted (
       'storage'   => {
         'blobStoreName'               => $storage_blob_store_name,
         'strictContentTypeValidation' => $storage_strict_content_type_validation,
-        'writePolicy'                 => $storage_write_policy,
+        'writePolicy'                 => upcase($storage_write_policy),
       },
       'cleanup'   => {
         'policyNames' => $cleanup_policy_names,
