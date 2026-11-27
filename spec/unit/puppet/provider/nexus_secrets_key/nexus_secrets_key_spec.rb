@@ -14,9 +14,17 @@ RSpec.describe Puppet::Provider::NexusSecretsKey::NexusSecretsKey do
   let(:vardir) { Dir.mktmpdir }
   let(:record) { File.join(vardir, 'nexus', 'secrets_key') }
   let(:endpoint) { 'secrets/encryption/re-encrypt' }
+  let(:refused_login) { Puppet::Transport::NexusRestApi::AuthenticationError.new('authentication error') }
 
   def sensitive(value)
     Puppet::Pops::Types::PSensitiveType::Sensitive.new(value)
+  end
+
+  # The time moves only when the provider pauses
+  def fake_clock
+    now = Time.at(0)
+    allow(Time).to receive(:now) { now }
+    allow(Kernel).to receive(:sleep) { |seconds| now += seconds }
   end
 
   before(:each) do
@@ -48,6 +56,19 @@ RSpec.describe Puppet::Provider::NexusSecretsKey::NexusSecretsKey do
     it 'does not wait without a device configured' do
       allow(Puppet::Util::NetworkDevice::Config).to receive(:devices).and_return({})
       expect(transport).not_to receive(:get_request)
+      expect(provider.get(context, ['key-2026'])).to eq([])
+    end
+
+    it 'does not wait on a refused login, which the other resources report' do
+      allow(Puppet::ResourceApi::Transport).to receive(:inject_device).and_raise(refused_login)
+      expect(Kernel).not_to receive(:sleep)
+      expect(provider.get(context, ['key-2026'])).to eq([])
+    end
+
+    it 'gives up waiting after 300 seconds, without failing' do
+      fake_clock
+      # every 5 seconds from 0 to 300
+      expect(transport).to receive(:get_request).with(context, 'status').exactly(61).times.and_raise(Errno::ECONNREFUSED)
       expect(provider.get(context, ['key-2026'])).to eq([])
     end
   end
@@ -90,8 +111,24 @@ RSpec.describe Puppet::Provider::NexusSecretsKey::NexusSecretsKey do
     end
 
     it 'fails with what Nexus answers once the time is out, and records nothing' do
-      allow(transport).to receive(:put_request).and_return(response("Key id 'key-2026' not found", success: false, code: 400))
+      expect(Kernel).not_to receive(:sleep)
+      expect(transport).to receive(:put_request).once.and_return(response("Key id 'key-2026' not found", success: false, code: 400))
       expect { provider.create(context, 'key-2026', { timeout: 0 }) }.to raise_error(Puppet::ResourceError, %r{not found})
+      expect(File.exist?(record)).to be(false)
+    end
+
+    it 'asks for as long as its timeout, not longer' do
+      fake_clock
+      # at 0, 5 and 10 seconds
+      expect(transport).to receive(:put_request).exactly(3).times.and_return(response('Key id not found', success: false, code: 400))
+      expect { provider.create(context, 'key-2026', { timeout: 10 }) }.to raise_error(Puppet::ResourceError, 'Key id not found')
+    end
+
+    it 'fails at once on a refused login, and records nothing' do
+      allow(Puppet::ResourceApi::Transport).to receive(:inject_device).and_raise(refused_login)
+      expect(Kernel).not_to receive(:sleep)
+      expect(transport).not_to receive(:put_request)
+      expect { provider.create(context, 'key-2026', { timeout: 60 }) }.to raise_error(Puppet::Transport::NexusRestApi::AuthenticationError)
       expect(File.exist?(record)).to be(false)
     end
 
@@ -118,7 +155,12 @@ RSpec.describe Puppet::Provider::NexusSecretsKey::NexusSecretsKey do
     it 'is compared by value, Sensitive or not' do
       expect(provider.insync?(context, 'key-2026', :key_digest, { key_digest: sensitive('a1b2') }, { key_digest: 'a1b2' })).to be(true)
       expect(provider.insync?(context, 'key-2026', :key_digest, { key_digest: sensitive('a1b2') }, { key_digest: sensitive('a1b2') })).to be(true)
+      expect(provider.insync?(context, 'key-2026', :key_digest, { key_digest: 'a1b2' }, { key_digest: sensitive('a1b2') })).to be(true)
       expect(provider.insync?(context, 'key-2026', :key_digest, { key_digest: sensitive('a1b2') }, { key_digest: sensitive('c3d4') })).to be(false)
+    end
+
+    it 'leaves the other properties to the default comparison' do
+      expect(provider.insync?(context, 'key-2026', :ensure, { ensure: 'present' }, { ensure: 'present' })).to be_nil
     end
 
     it 'refuses another key under the same id, which would make the stored secrets unreadable' do
@@ -158,7 +200,8 @@ RSpec.describe Puppet::Provider::NexusSecretsKey::NexusSecretsKey do
   end
 
   it 'stops asking at the time out' do
-    allow(transport).to receive(:put_request).and_return(response('starting', success: false, code: 503))
+    expect(Kernel).not_to receive(:sleep)
+    expect(transport).to receive(:put_request).once.and_return(response('starting', success: false, code: 503))
     expect { provider.create(context, 'key-2027', { timeout: 0 }) }.to raise_error(Puppet::ResourceError, 'starting')
   end
 
