@@ -17,10 +17,11 @@ RSpec.describe Puppet::Transport::NexusRestApi do
     instance_double(Puppet::HTTP::Response, code: code, success?: code < 300, body: '{}')
   end
 
-  # Nexus accepts the given password only
-  def nexus_accepts(password)
-    allow(http).to receive(:get) { |_uri, options:, **| response((options[:basic_auth][:password] == password) ? 200 : 401) }
-    allow(http).to receive(:put) { |_uri, _body, options:, **| response((options[:basic_auth][:password] == password) ? 204 : 401) }
+  # Nexus accepts the given user and password only
+  def nexus_accepts(password, user: 'admin')
+    accepted = ->(options) { options[:basic_auth] == { user: user, password: password } }
+    allow(http).to receive(:get) { |_uri, options:, **| response(accepted.call(options) ? 200 : 401) }
+    allow(http).to receive(:put) { |_uri, _body, options:, **| response(accepted.call(options) ? 204 : 401) }
   end
 
   before(:each) do
@@ -39,6 +40,15 @@ RSpec.describe Puppet::Transport::NexusRestApi do
     File.write(connection_info[:tmp_pw_file], "initial\n")
     nexus_accepts('initial')
     expect(described_class.new(context, connection_info).get_request(context, 'status').code).to eq(200)
+  end
+
+  it 'logs in with the configured user, and with the initial password as the user admin' do
+    nexus_accepts('new-password', user: 'deployer')
+    expect(described_class.new(context, connection_info.merge(username: 'deployer')).get_request(context, 'status').code).to eq(200)
+
+    File.write(connection_info[:tmp_pw_file], "initial\n")
+    nexus_accepts('initial')
+    expect(described_class.new(context, connection_info.merge(username: 'deployer')).get_request(context, 'status').code).to eq(200)
   end
 
   it 'falls back to the previous password while Nexus has it, then uses the new one once Nexus has it' do
@@ -73,8 +83,11 @@ RSpec.describe Puppet::Transport::NexusRestApi do
     transport.get_request(context, 'status')
     expect(tries).to eq(['new-password', 'old-password', 'old-password'])
 
+    # a server error is not a refused login: no other password is tried, nor read
+    File.write(connection_info[:tmp_pw_file], "initial\n")
     allow(http).to receive(:get).and_return(response(500))
     expect(http).to receive(:get).once
+    expect(File).not_to receive(:read).with(connection_info[:tmp_pw_file])
     expect(transport.get_request(context, 'status').code).to eq(500)
   end
 
