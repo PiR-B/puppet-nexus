@@ -4,6 +4,86 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+### Breaking changes
+- A change Nexus refuses fails the resource and the run (it was logged, and the run reported a successful change)
+- The class `nexus` collects every rest api type to order it after the service and the managed admin user: the
+  virtual resources of these types are realized
+- The users other than the managed admin are applied after their roles: a role of the catalog in
+  `nexus::config::admin::roles` makes a dependency cycle (the admin's roles must be built-in ones, like `nx-admin`)
+- The passwords Nexus does not return (the remote of a proxy repository, the smtp password) are sent with every
+  change but never compared: a new one is sent with the next change of another setting
+
+### Added
+- `nexus_cleanup_policy` type: cleanup policies (public rest api of the pro edition, endpoint of the web interface otherwise)
+- `nexus_task` type: scheduled tasks, manual or on a cron schedule (needs `POST /v1/tasks`)
+- `nexus_ldap_server` type: LDAP server connections
+- `nexus_truststore_certificate` type: certificates of the Nexus truststore
+- `nexus::config::realms`: the active security realms, in order
+- `nexus::resource::repository::go::proxy` and `nexus::resource::repository::composer::proxy`
+- `docker_path_enabled` in the docker repository defined types, `storage_latest_policy` in `docker::hosted`
+- `nexus_privilege` type: custom privileges (application, repository-admin, repository-content-selector,
+  repository-view, script, wildcard)
+- `nexus_content_selector` type: content selectors, for privileges narrowed to some content
+- `nexus::resource::repository::raw::proxy`
+- `soft_quota` in `nexus::resource::blobstore::file`
+- `nexus_routing_rule` type, and `routing_rule` in the proxy repository defined types
+- `nexus::resource::repository::raw::group`
+- `nexus_capability` type, and `nexus::config::base_url` for the base url
+- `nexus_eula` type and `nexus::config::eula`: accept the end user license agreement of the community edition (off by default)
+- `nexus_telemetry_acknowledgement` type and `nexus::config::telemetry` (off by default)
+- `nexus::config::http`: the outbound http client (forward proxy, hosts reached without it, timeout, retries)
+- `nexus::config::ssrf_protection`: the private addresses Nexus may connect to
+- `nexus::config::secrets` and the `nexus_secrets_key` type: a key of its own to encrypt the stored secrets
+- `nexus_setting` takes `secrets` (sent, never compared nor shown) and `unordered` (lists compared in any order)
+- `nexus_repository_webhook` type: the webhooks of a repository (like a docker image pushed)
+- `nexus::config::vmoptions`: the heap and the direct memory of the Java virtual machine
+- `nexus_repository`, `nexus_blobstore` and `nexus_capability` take `secrets` too
+- `previous_password` in `nexus::config::admin`: the admin password can be changed (Puppet logs in with the previous
+  one until Nexus has the new one); the transport tries the configured, the previous and the initial password
+- The `Nexus::Authentication` and `Nexus::Proxy` data types: credentials that may be given as a whole `Sensitive`
+
+### Changed
+- `nexus_repository` and `nexus_blobstore` compare only the attributes set in the manifest: fields added
+  to the rest api answers by newer Nexus versions, and credentials Nexus never returns, no longer report a
+  change on every run
+- The repository defined types apply the cleanup policies they name first (Nexus refuses an unknown one)
+- `npm::proxy` and `pypi::proxy` send `removeQuarantinedVersions` along with `removeQuarantined`
+  (renamed by newer Nexus versions)
+- `npm::hosted` and `raw::hosted` send the write policy in upper case, as Nexus returns it, and accept it in upper case
+- `nexus_setting` accepts a list as attributes (like the active realms)
+- `nexus_role` is applied after the `nexus_privilege` and `nexus_role` resources it names
+- `nexus_repository` is applied after the blobstore, the routing rule and the group members it names; a blobstore
+  being removed is removed after the repositories
+- `nexus_user` is applied after the `nexus_role` resources it names; the users other than the managed admin no
+  longer come before the settings, blobstores and repositories (a user whose role names a repository could
+  not be created)
+- Every rest api resource is applied after the Nexus service and the managed admin user (`nexus_secrets_key`
+  before the admin user); the collectors that order them realize the virtual resources of these types
+- `nexus_repository` is applied after the cleanup policies it names, also when it is declared directly
+- On a new node, the first run no longer fails before the device configuration is written: the providers
+  reach the rest api at their first read or change (a `--noop` run, which writes no file, still cannot reach it)
+- `docker::proxy` (like the new go, composer and raw proxies) takes the password of the remote as `Sensitive`, and
+  sends it without comparing nor showing it
+- `nexus_repository` compares the cleanup policies of a repository in any order
+- `nexus_user` never shows the password in the logs and reports, also when it is not given as `Sensitive`
+- `nexus::config::device` writes the credentials file of the rest api itself, `Sensitive`: the admin password
+  given as `Sensitive` is no longer in clear in the catalog
+- A change Nexus refuses fails the resource (it was logged, and the run reported a successful change)
+- `puppet resource` lists every resource of a type (but `nexus_setting`, whose resources are endpoints)
+- `nexus::config::email` sends the password without comparing nor showing it, and sends an empty username as null
+
+### Fixed
+- `nexus_blobstore`: a blobstore was never created and attribute changes were never applied
+  (the custom comparison tested the resource title instead of the property)
+- `nexus_blobstore`: the S3 secret access key (and an Azure account key) no longer report a change
+- `nexus_blobstore`: a path inside the Nexus blobs directory, which Nexus returns relative, no longer reports a change
+- `nexus_role`: privileges and roles listed in another order than the one Nexus returns no longer report a change
+- `nexus_user`: roles listed in another order than the one Nexus returns no longer report a change
+- `nexus_user`: a user declared with a Sensitive password was created with a wrong one; the password check no
+  longer changes the password while comparing (it did in a noop run too)
+- `nexus::config::email`: the smtp password was shown in the change and reported a change on every run
+
 ## [5.0.1]
 ### Changed
 - API requests to manage resources now prefer given credentials instead of nexus password file
