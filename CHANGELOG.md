@@ -86,6 +86,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `nexus_setting`: an empty text that Nexus returns as `''` (older versions) equals the null that newer versions
   return: the email setting no longer reports a change on every run, nor fails after an upgrade with a refused
   default host
+- `nexus_role`: reads only the roles of Nexus (source default): the groups of an LDAP server, which Nexus
+  also lists as roles, made the role that maps a group (named like it) fail with "not found"
 
 ## [5.0.1]
 ### Changed
