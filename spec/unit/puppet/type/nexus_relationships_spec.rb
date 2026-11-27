@@ -102,6 +102,30 @@ describe 'nexus resource relationships' do
       expect(required_by(rule)).to contain_exactly('Nexus_repository[github-releases]', 'Nexus_repository[unrouted]')
     end
 
+    it 'removes a cleanup policy after the repositories of the catalog, but a present one that still names it' do
+      policy = add(:nexus_cleanup_policy, 'unused', ensure: 'absent')
+      repository('npm-old', { 'cleanup' => { 'policyNames' => ['unused'] } }, state: 'absent')
+      repository('npm-moved', { 'cleanup' => { 'policyNames' => ['recent'] } })
+      repository('npm-none', {})
+      repository('npm-still', { 'cleanup' => { 'policyNames' => ['recent', 'unused'] } })
+      expect(required_by(policy)).to contain_exactly('Nexus_repository[npm-old]', 'Nexus_repository[npm-moved]', 'Nexus_repository[npm-none]')
+    end
+
+    it 'gives a present cleanup policy no requirement' do
+      policy = add(:nexus_cleanup_policy, 'unused', format: '*', last_downloaded: 30)
+      repository('npm', { 'cleanup' => { 'policyNames' => ['unused'] } })
+      expect(required_by(policy)).to be_empty
+    end
+
+    it 'switches a repository to another cleanup policy before removing the old one, without a cycle' do
+      removed = add(:nexus_cleanup_policy, 'old', ensure: 'absent')
+      kept = add(:nexus_cleanup_policy, 'new', format: '*', last_downloaded: 30)
+      npm = repository('npm', { 'cleanup' => { 'policyNames' => ['new'] } })
+      expect(required_by(npm)).to contain_exactly('Nexus_cleanup_policy[new]')
+      expect(required_by(removed)).to contain_exactly('Nexus_repository[npm]')
+      expect(required_by(kept)).to be_empty
+    end
+
     it 'gives a present blobstore or routing rule no requirement' do
       blobstore = add(:nexus_blobstore, 'github', type: 'file', attributes: {})
       rule = add(:nexus_routing_rule, 'github-projects', mode: 'allow', matchers: ['^/a/.*'])
