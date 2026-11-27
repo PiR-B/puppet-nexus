@@ -24,6 +24,11 @@ describe 'nexus::config::email' do
     it {
       is_expected.to contain_nexus_setting('email').with('attributes' => attributes, 'secrets' => nil)
     }
+
+    # with() also matches an empty string for nil: compare the values themselves
+    it 'sends what is not set as null, as Nexus returns it, not as an empty string' do
+      expect(catalogue.resource('Nexus_setting', 'email')[:attributes]).to eq(attributes)
+    end
   end
 
   it 'sends the empty user name as null, as Nexus returns it' do
