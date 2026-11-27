@@ -47,6 +47,21 @@ RSpec.describe Puppet::Provider::NexusCapability::NexusCapability do
     provider.create(context, 'baseurl', { enabled: true, properties: { 'url' => 'https://nexus.example.com' } })
   end
 
+  it 'sends the properties and the secrets as strings, as Nexus keeps them' do
+    expect(transport).to receive(:post_request).with(
+      context, 'capabilities', hash_including('properties' => { 'alwaysRemote' => 'false', 'port' => '8', 'token' => '42' })
+    ).and_return(response({}))
+    provider.create(context, 'OutreachManagementCapability', { enabled: true, properties: { 'alwaysRemote' => false, 'port' => 8 },
+                                                              secrets: Puppet::Pops::Types::PSensitiveType::Sensitive.new({ 'token' => 42 }) })
+  end
+
+  it 'reads a capability without properties as one with none' do
+    allow(transport).to receive(:get_request).with(context, 'capabilities').and_return(
+      response([{ 'id' => 'c4', 'type' => 'rapture.settings', 'notes' => 'n', 'enabled' => true, 'properties' => nil }]),
+    )
+    expect(provider.get(context, ['rapture.settings'])).to eq([{ name: 'rapture.settings', ensure: 'present', enabled: true, notes: 'n', properties: {} }])
+  end
+
   it 'updates and deletes the capability by the id of its type' do
     expect(transport).to receive(:put_request).with(context, 'capabilities/c1', hash_including('type' => 'baseurl', 'enabled' => false)).and_return(response({}))
     expect(transport).to receive(:delete_request).with(context, 'capabilities/c1').and_return(response(''))
@@ -101,6 +116,18 @@ RSpec.describe Puppet::Provider::NexusCapability::NexusCapability do
     expect(transport).to receive(:put_request).with(context, 'capabilities/w1', hash_including('properties' => hash_including('secret' => 'new'))).and_return(response({}))
     provider.update(context, 'webhook.global', { enabled: true, properties: { 'url' => 'https://a.example.com' },
                                                  secrets: Puppet::Pops::Types::PSensitiveType::Sensitive.new({ 'secret' => 'new' }) })
+  end
+
+  it 'sends the secret of the secrets rather than a property of the same name, on a create and on an update' do
+    held = [{ 'id' => 'w1', 'type' => 'webhook.global', 'enabled' => true, 'properties' => { 'url' => 'https://a.example.com', 'secret' => '#~NXRM~PLACEHOLDER~PASSWORD~#' } }]
+    allow(transport).to receive(:get_request).with(context, 'capabilities').and_return(response(held))
+    should = { enabled: true, properties: { 'url' => 'https://a.example.com', 'secret' => 'in-properties' },
+               secrets: Puppet::Pops::Types::PSensitiveType::Sensitive.new({ 'secret' => 'new' }) }
+    sent = { 'url' => 'https://a.example.com', 'secret' => 'new' }
+    expect(transport).to receive(:post_request).with(context, 'capabilities', hash_including('properties' => sent)).and_return(response({}))
+    expect(transport).to receive(:put_request).with(context, 'capabilities/w1', hash_including('properties' => sent)).and_return(response({}))
+    provider.create(context, 'webhook.global', should)
+    provider.update(context, 'webhook.global', should)
   end
 
   it 'leaves the repository webhooks to nexus_repository_webhook' do
