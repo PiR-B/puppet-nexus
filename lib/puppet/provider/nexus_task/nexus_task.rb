@@ -35,9 +35,11 @@ class Puppet::Provider::NexusTask::NexusTask < Puppet::ResourceApi::SimpleProvid
     }.compact
   end
 
-  # Nexus stores every property as a string
+  # Nexus stores every property as a string. A present task needs its type, which a task being
+  # removed may leave out.
   def canonicalize(_context, resources)
     resources.each do |resource|
+      raise Puppet::ResourceError, "nexus_task[#{resource[:name]}]: type is required for a present task" if resource[:ensure].to_s == 'present' && resource[:type].nil?
       next unless resource[:properties].is_a?(Hash)
 
       resource[:properties] = resource[:properties].each_with_object({}) do |(key, value), properties|
@@ -88,6 +90,7 @@ class Puppet::Provider::NexusTask::NexusTask < Puppet::ResourceApi::SimpleProvid
   private
 
   def validate(should)
+    raise Puppet::ResourceError, 'type is required for a present task' if should[:type].nil?
     raise Puppet::ResourceError, "frequency #{should[:frequency]} cannot be set, use cron" unless ['manual', 'cron'].include?(should[:frequency])
     raise Puppet::ResourceError, 'cron_expression is required with frequency cron' if should[:frequency] == 'cron' && should[:cron_expression].nil?
     raise Puppet::ResourceError, 'cron_expression is only used with frequency cron' if should[:frequency] == 'manual' && !should[:cron_expression].nil?
