@@ -15,4 +15,13 @@ describe 'nexus::resource::repository::composer::proxy' do
     expect(attributes['proxy']).to eq('remoteUrl' => 'https://repo.packagist.org', 'contentMaxAge' => 1440, 'metadataMaxAge' => 1440)
     expect(attributes['cleanup']).to eq('policyNames' => ['unused'])
   end
+
+  context 'with the cleanup policy in the catalog' do
+    let(:pre_condition) { "@nexus_cleanup_policy { 'unused': format => '*', last_downloaded => 30 }" }
+
+    it 'names it, and leaves the order to nexus_repository: no collector, which would realize a virtual one' do
+      expect(attributes['cleanup']).to eq('policyNames' => ['unused'])
+      is_expected.not_to contain_nexus_cleanup_policy('unused')
+    end
+  end
 end
