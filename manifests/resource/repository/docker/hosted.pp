@@ -11,6 +11,9 @@
 #   Validate that all content uploaded to this repository is of a MIME type appropriate for the repository format.
 # @param storage_write_policy
 #   Controls if deployments of and updates to artifacts are allowed.
+# @param storage_latest_policy
+#   Allow redeploying the 'latest' tag while the write policy applies to every other tag.
+#   Not managed when undef.
 # @param component_proprietary_components
 #   Components in this repository count as proprietary for namespace conflict attacks (requires Sonatype Nexus Firewall).
 # @param docker_v1_enabled
@@ -23,11 +26,16 @@
 #   Create an HTTPS connector at specified port. Normally used if the server is configured for https.
 # @param docker_subdomain
 #   Use the following subdomain to make push and pull requests for this repository.
+# @param docker_path_enabled
+#   Allow clients to reach this repository through path based routing (/repository/<name>/).
+#   Nexus refuses it together with docker_http_port, docker_https_port or docker_subdomain.
+#   Not managed when undef.
 # @param cleanup_policy_names
-#   Apply a list of cleanup policies to the repository. If a cleanup policy doesn't exist, nothing happens.
+#   Apply a list of cleanup policies to the repository. Nexus refuses a policy that does not exist:
+#   the nexus_cleanup_policy resources named here are applied first (see nexus_repository).
 #
 # @example
-#   nexus::repository::docker::hosted { 'docker-hosted':
+#   nexus::resource::repository::docker::hosted { 'docker-hosted':
 #   }
 #
 define nexus::resource::repository::docker::hosted (
@@ -36,14 +44,24 @@ define nexus::resource::repository::docker::hosted (
   String[1] $storage_blob_store_name = $title,
   Boolean $storage_strict_content_type_validation = true,
   Enum['ALLOW','ALLOW_ONCE','DENY'] $storage_write_policy = 'ALLOW_ONCE',
+  Optional[Boolean] $storage_latest_policy = undef,
   Boolean $component_proprietary_components = true,
   Boolean $docker_v1_enabled = false,
   Boolean $docker_force_basic_auth = true,
   Optional[Stdlib::Port] $docker_http_port = undef,
   Optional[Stdlib::Port] $docker_https_port = undef,
   Optional[Stdlib::Fqdn] $docker_subdomain = undef,
+  Optional[Boolean] $docker_path_enabled = undef,
   Array[String[1]] $cleanup_policy_names = [],
 ) {
+  if $docker_path_enabled and ($docker_http_port or $docker_https_port or $docker_subdomain) {
+    fail("${title}: docker_path_enabled cannot be combined with docker_http_port, docker_https_port or docker_subdomain")
+  }
+
+  # Not sent when undef, so Nexus keeps its own value
+  $path_enabled = $docker_path_enabled ? { undef => {}, default => { 'pathEnabled' => $docker_path_enabled } }
+  $latest_policy = $storage_latest_policy ? { undef => {}, default => { 'latestPolicy' => $storage_latest_policy } }
+
   nexus_repository { $title:
     ensure     => $ensure,
     format     => 'docker',
@@ -54,7 +72,7 @@ define nexus::resource::repository::docker::hosted (
         'blobStoreName'               => $storage_blob_store_name,
         'strictContentTypeValidation' => $storage_strict_content_type_validation,
         'writePolicy'                 => $storage_write_policy,
-      },
+      } + $latest_policy,
       'cleanup'   => {
         'policyNames' => $cleanup_policy_names,
       },
@@ -67,7 +85,7 @@ define nexus::resource::repository::docker::hosted (
         'httpPort'       => $docker_http_port,
         'httpsPort'      => $docker_https_port,
         'subdomain'      => $docker_subdomain,
-      },
+      } + $path_enabled,
     },
   }
 }

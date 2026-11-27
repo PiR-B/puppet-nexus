@@ -21,9 +21,13 @@
 #   Create an HTTPS connector at specified port. Normally used if the server is configured for https.
 # @param docker_subdomain
 #   Use the following subdomain to make push and pull requests for this repository.
+# @param docker_path_enabled
+#   Allow clients to reach this repository through path based routing (/repository/<name>/).
+#   Nexus refuses it together with docker_http_port, docker_https_port or docker_subdomain.
+#   Not managed when undef.
 #
 # @example
-#   nexus::repository::docker::group { 'docker-group':
+#   nexus::resource::repository::docker::group { 'docker-group':
 #      group_member_names => [
 #         'docker-hosted',
 #         'docker-docker.io',
@@ -41,7 +45,15 @@ define nexus::resource::repository::docker::group (
   Optional[Stdlib::Port] $docker_http_port = undef,
   Optional[Stdlib::Port] $docker_https_port = undef,
   Optional[Stdlib::Fqdn] $docker_subdomain = undef,
+  Optional[Boolean] $docker_path_enabled = undef,
 ) {
+  if $docker_path_enabled and ($docker_http_port or $docker_https_port or $docker_subdomain) {
+    fail("${title}: docker_path_enabled cannot be combined with docker_http_port, docker_https_port or docker_subdomain")
+  }
+
+  # Not sent when undef, so Nexus keeps its own value
+  $path_enabled = $docker_path_enabled ? { undef => {}, default => { 'pathEnabled' => $docker_path_enabled } }
+
   case $ensure {
     'present': {
       Nexus_repository[$group_member_names] -> Nexus_repository[$title]
@@ -70,7 +82,7 @@ define nexus::resource::repository::docker::group (
         'httpPort'       => $docker_http_port,
         'httpsPort'      => $docker_https_port,
         'subdomain'      => $docker_subdomain,
-      },
+      } + $path_enabled,
     },
   }
 }

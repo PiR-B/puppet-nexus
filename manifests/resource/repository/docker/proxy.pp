@@ -9,6 +9,9 @@
 # @param http_client_blocked
 #   Block outbound connections on the repository.
 # @param authentication
+#   The password may be Sensitive: Nexus does not return it, so it is never compared nor shown, and a
+#   new one is sent with the next change of another setting. Give the whole hash as Sensitive to keep
+#   the password out of the catalog stored by PuppetDB too.
 # @param negative_cache_enabled
 #   Cache responses for content not present in the proxied repository.
 # @param negative_cache_time_to_live
@@ -36,6 +39,10 @@
 #   Create an HTTPS connector at specified port. Normally used if the server is configured for https.
 # @param docker_subdomain
 #   Use the following subdomain to make push and pull requests for this repository.
+# @param docker_path_enabled
+#   Allow clients to reach this repository through path based routing (/repository/<name>/).
+#   Nexus refuses it together with docker_http_port, docker_https_port or docker_subdomain.
+#   Not managed when undef.
 # @param docker_proxy_index_type
 #   Docker index type. See https://help.sonatype.com/repomanager3/nexus-repository-administration/formats/docker-registry/proxy-repository-for-docker#ProxyRepositoryforDocker-ConfiguringaCorrectRemoteStorageandDockerIndexURLPair
 # @param docker_proxy_index_url
@@ -45,7 +52,11 @@
 # @param docker_proxy_foreign_layer_url_whitelist
 #   Regular expressions used to identify URLs that are allowed for foreign layer requests.
 # @param cleanup_policy_names
-#   Apply a list of cleanup policies to the repository. If a cleanup policy doesn't exist, nothing happens.
+#   Apply a list of cleanup policies to the repository. Nexus refuses a policy that does not exist:
+#   the nexus_cleanup_policy resources named here are applied first (see nexus_repository).
+# @param routing_rule
+#   The name of a routing rule (see nexus_routing_rule) that limits which requests go to the remote.
+#   Nexus refuses a rule that does not exist: the nexus_routing_rule named here is applied first.
 #
 # @example
 #   nexus::resource::repository::docker::proxy { 'docker-docker.io':
@@ -57,13 +68,7 @@ define nexus::resource::repository::docker::proxy (
   Enum['present', 'absent'] $ensure = 'present',
   Boolean $http_client_blocked = false,
   Boolean $http_client_auto_block = true,
-  Optional[Struct[{
-        type => Enum['username', 'ntlm'],
-        username => String[1],
-        password => String[1],
-        Optional[ntlmHost] => Optional[String[1]],
-        Optional[ntlmDomain] => Optional[String[1]],
-  }]] $authentication = undef,
+  Optional[Variant[Nexus::Authentication, Sensitive[Nexus::Authentication]]] $authentication = undef,
   Boolean $negative_cache_enabled = true,
   Integer $negative_cache_time_to_live = 1440,
   Boolean $online = true,
@@ -77,16 +82,35 @@ define nexus::resource::repository::docker::proxy (
   Optional[Stdlib::Port] $docker_http_port = undef,
   Optional[Stdlib::Port] $docker_https_port = undef,
   Optional[Stdlib::Fqdn] $docker_subdomain = undef,
+  Optional[Boolean] $docker_path_enabled = undef,
   Enum['REGISTRY','HUB','CUSTOM'] $docker_proxy_index_type = 'HUB',
   Optional[Stdlib::HTTPSUrl] $docker_proxy_index_url = undef,
   Boolean $docker_proxy_cache_foreign_layers = false,
   Array[String[1]] $docker_proxy_foreign_layer_url_whitelist = [],
   Array[String[1]] $cleanup_policy_names = [],
+  Optional[String[1]] $routing_rule = undef,
 ) {
+  if $docker_path_enabled and ($docker_http_port or $docker_https_port or $docker_subdomain) {
+    fail("${title}: docker_path_enabled cannot be combined with docker_http_port, docker_https_port or docker_subdomain")
+  }
+
+  # Not sent when undef, so Nexus keeps its own value
+  $path_enabled = $docker_path_enabled ? { undef => {}, default => { 'pathEnabled' => $docker_path_enabled } }
+
+  # Nexus does not return the password of the remote: it is sent as a secret, never compared nor shown
+  if $authentication {
+    $remote_authentication = unwrap($authentication) + { 'password' => undef }
+    $secrets = Sensitive({ 'httpClient' => { 'authentication' => { 'password' => unwrap(unwrap($authentication)['password']) } } })
+  } else {
+    $remote_authentication = undef
+    $secrets = undef
+  }
+
   nexus_repository { $title:
     ensure     => $ensure,
     format     => 'docker',
     type       => 'proxy',
+    secrets    => $secrets,
     attributes => {
       'online'          => $online,
       'storage'         => {
@@ -117,16 +141,16 @@ define nexus::resource::repository::docker::proxy (
           'enableCookies'           => false,
           'useTrustStore'           => false,
         },
-        'authentication' => $authentication,
+        'authentication' => $remote_authentication,
       },
-      'routingRuleName' => undef,
+      'routingRuleName' => $routing_rule,
       'docker'          => {
         'v1Enabled'      => $docker_v1_enabled,
         'forceBasicAuth' => $docker_force_basic_auth,
         'httpPort'       => $docker_http_port,
         'httpsPort'      => $docker_https_port,
         'subdomain'      => $docker_subdomain,
-      },
+      } + $path_enabled,
       'dockerProxy'     => {
         'indexType'                => $docker_proxy_index_type,
         'indexUrl'                 => $docker_proxy_index_url,

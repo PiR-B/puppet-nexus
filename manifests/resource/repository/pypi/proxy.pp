@@ -29,7 +29,11 @@
 # @param remove_quarantined
 #   Remove Quarantined Versions.
 # @param cleanup_policy_names
-#   Apply a list of cleanup policies to the repository. If a cleanup policy doesn't exist, nothing happens.
+#   Apply a list of cleanup policies to the repository. Nexus refuses a policy that does not exist:
+#   the nexus_cleanup_policy resources named here are applied first (see nexus_repository).
+# @param routing_rule
+#   The name of a routing rule (see nexus_routing_rule) that limits which requests go to the remote.
+#   Nexus refuses a rule that does not exist: the nexus_routing_rule named here is applied first.
 #
 # @example
 #   nexus::resource::repository::pypi::proxy { 'pypi.org':
@@ -51,6 +55,7 @@ define nexus::resource::repository::pypi::proxy (
   Enum['ALLOW','ALLOW_ONCE','DENY'] $storage_write_policy = 'ALLOW',
   Boolean $remove_quarantined = false,
   Array[String[1]] $cleanup_policy_names = [],
+  Optional[String[1]] $routing_rule = undef,
 ) {
   nexus_repository { $title:
     ensure     => $ensure,
@@ -88,9 +93,12 @@ define nexus::resource::repository::pypi::proxy (
         },
         'authentication' => undef,
       },
-      'routingRuleName' => undef,
+      'routingRuleName' => $routing_rule,
+      # Newer Nexus versions name this field removeQuarantinedVersions and ignore the name they
+      # do not know: both are sent, so every version applies the setting.
       'pypi'            => {
-        'removeQuarantined' => $remove_quarantined,
+        'removeQuarantined'         => $remove_quarantined,
+        'removeQuarantinedVersions' => $remove_quarantined,
       },
     },
   }

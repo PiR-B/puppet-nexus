@@ -26,7 +26,11 @@
 # @param storage_write_policy
 #   Controls if deployments of and updates to artifacts are allowed.
 # @param cleanup_policy_names
-#   Apply a list of cleanup policies to the repository. If a cleanup policy doesn't exist, nothing happens.
+#   Apply a list of cleanup policies to the repository. Nexus refuses a policy that does not exist:
+#   the nexus_cleanup_policy resources named here are applied first (see nexus_repository).
+# @param routing_rule
+#   The name of a routing rule (see nexus_routing_rule) that limits which requests go to the remote.
+#   Nexus refuses a rule that does not exist: the nexus_routing_rule named here is applied first.
 #
 # @example
 #   nexus::resource::repository::yum::proxy { 'yum-oracle-latest':
@@ -47,6 +51,7 @@ define nexus::resource::repository::yum::proxy (
   Boolean $storage_strict_content_type_validation = true,
   Enum['ALLOW'] $storage_write_policy = 'ALLOW',
   Array[String[1]] $cleanup_policy_names = [],
+  Optional[String[1]] $routing_rule = undef,
 ) {
   nexus_repository { $title:
     ensure     => $ensure,
@@ -84,7 +89,7 @@ define nexus::resource::repository::yum::proxy (
         },
         'authentication' => undef,
       },
-      'routingRuleName' => undef,
+      'routingRuleName' => $routing_rule,
     },
   }
 }

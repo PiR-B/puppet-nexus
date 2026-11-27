@@ -13,7 +13,7 @@
 #   Ordered array of the (npm) member to be grouped into this repository.
 #
 # @example
-#   nexus::repository::npm::group { 'npm-group':
+#   nexus::resource::repository::npm::group { 'npm-group':
 #      group_member_names => [
 #         'npm-hosted',
 #         'npm-npmjs.org',

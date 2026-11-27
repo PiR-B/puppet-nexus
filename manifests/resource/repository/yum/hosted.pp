@@ -18,7 +18,8 @@
 # @param deploy_policy
 #   Set the deploy policy, whether or not a redeploy of rpm's is allowed.
 # @param cleanup_policy_names
-#   Apply a list of cleanup policies to the repository. If a cleanup policy doesn't exist, nothing happens.
+#   Apply a list of cleanup policies to the repository. Nexus refuses a policy that does not exist:
+#   the nexus_cleanup_policy resources named here are applied first (see nexus_repository).
 #
 # @example
 #   nexus::resource::repository::yum::hosted { 'yum-hosted':
