@@ -7,16 +7,23 @@ Puppet::ResourceApi.register_type(
   docs: <<~EOS,
         @summary Manage nexus repository roles
         ```puppet
-        nexus_role { 'rolename':
+        nexus_role { 'reader':
           ensure      => 'present',
-          id          => 'reader',
           description => 'read access to raw repository',
           privileges  => ['nx-repository-view-raw-*-read'],
-          roles       => '',
+          roles       => [],
         }
         ```
+
+        The privileges and the roles are compared in any order. The nexus_privilege and nexus_role
+        resources a role names are applied before it.
   EOS
-  features: [],
+  features: ['canonicalize'],
+  # Nexus refuses a role naming a privilege or a role that does not exist
+  autorequire: {
+    nexus_privilege: '$privileges',
+    nexus_role: '$roles'
+  },
   attributes: {
     ensure: {
       type: 'Enum[present, absent]',
@@ -34,7 +41,7 @@ Puppet::ResourceApi.register_type(
     },
     name: {
       type: 'Optional[String]',
-      desc: 'The name of the role which will be the same like id.',
+      desc: 'Puppet takes name as the id: leave it out, or set it to the id (another value changes the id).',
     },
     description: {
       type: 'Optional[String]',

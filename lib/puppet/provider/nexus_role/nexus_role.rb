@@ -1,17 +1,12 @@
 # frozen_string_literal: true
 
 require 'puppet/resource_api/simple_provider'
-require 'puppet/util/network_device/config'
+require_relative '../../../puppet_x/nexus/device'
 
 # Implementation for the nexus_role type using the Resource API.
 class Puppet::Provider::NexusRole::NexusRole < Puppet::ResourceApi::SimpleProvider
-  # Init connection to the rest api
-  def initialize
-    super
-    local_device = Puppet::Util::NetworkDevice::Config.devices['localhost_nexus_rest_api']
-    config_file = local_device['url'] unless local_device.nil?
-    Puppet::ResourceApi::Transport.inject_device('nexus_rest_api', config_file) unless File.exist?(config_file)
-  end
+  # The connection to the rest api is set up at the first read or change
+  prepend PuppetX::Nexus::Device
 
   # convert keys of the given hash to snake_case
   def keys_to_snake_case(hash)
@@ -36,9 +31,19 @@ class Puppet::Provider::NexusRole::NexusRole < Puppet::ResourceApi::SimpleProvid
   # Return all existing roles as resources
   def get(context)
     res = context.transport.get_request(context, 'security/roles')
-    context.err(res.body) unless res.success?
-    Puppet::Util::Json.load(res.body).map do |role|
+    raise Puppet::ResourceError, res.body unless res.success?
+    roles = Puppet::Util::Json.load(res.body).map do |role|
       keys_to_snake_case(role.merge({ 'ensure' => 'present' }))
+    end
+    canonicalize(context, roles)
+  end
+
+  # Nexus returns the privileges and the roles in an order of its own: compare them in any order
+  def canonicalize(_context, resources)
+    resources.each do |resource|
+      [:privileges, :roles].each do |attribute|
+        resource[attribute] = resource[attribute].sort if resource[attribute].is_a?(Array)
+      end
     end
   end
 
@@ -46,7 +51,7 @@ class Puppet::Provider::NexusRole::NexusRole < Puppet::ResourceApi::SimpleProvid
   def create(context, name, should)
     should[:name] = name
     res = context.transport.post_request(context, 'security/roles', should)
-    context.err(name, res.body) unless res.success?
+    raise Puppet::ResourceError, res.body unless res.success?
   end
 
   # Update already existing role
@@ -54,12 +59,12 @@ class Puppet::Provider::NexusRole::NexusRole < Puppet::ResourceApi::SimpleProvid
     should[:name] = name
     should[:id] = name
     res = context.transport.put_request(context, "security/roles/#{name}", keys_to_camelcase(should))
-    context.err(name, res.body) unless res.success?
+    raise Puppet::ResourceError, res.body unless res.success?
   end
 
   # Delete existing role if they set to absent
   def delete(context, name)
     res = context.transport.delete_request(context, "security/roles/#{name}")
-    context.err(name, res.body) unless res.success?
+    raise Puppet::ResourceError, res.body unless res.success?
   end
 end
