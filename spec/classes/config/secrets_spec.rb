@@ -73,7 +73,7 @@ describe 'nexus::config::secrets' do
   context 'without a key' do
     let(:params) { {} }
 
-    it { is_expected.to compile.and_raise_error(%r{key}) }
+    it { is_expected.to compile.and_raise_error(%r{expects a value for parameter 'key'}) }
   end
 
   context 'before the class nexus' do
