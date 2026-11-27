@@ -83,6 +83,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `nexus_user`: a user declared with a Sensitive password was created with a wrong one; the password check no
   longer changes the password while comparing (it did in a noop run too)
 - `nexus::config::email`: the smtp password was shown in the change and reported a change on every run
+- `nexus_setting`: an empty text that Nexus returns as `''` (older versions) equals the null that newer versions
+  return: the email setting no longer reports a change on every run, nor fails after an upgrade with a refused
+  default host
 
 ## [5.0.1]
 ### Changed

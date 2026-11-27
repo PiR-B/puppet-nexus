@@ -41,7 +41,17 @@ RSpec.describe Puppet::Provider::NexusSetting::NexusSetting do
     expect(provider.insync?(context, 'http', :attributes, is, should)).to be(true)
     expect(provider.insync?(context, 'http', :attributes, is, should.merge(attributes: { 'nonProxyHosts' => ['a'], 'order' => ['x', 'y'] }))).to be(false)
     expect(provider.insync?(context, 'http', :attributes, is, should.merge(attributes: { 'nonProxyHosts' => ['a', 'b'], 'order' => ['y', 'x'] }))).to be(false)
-    expect(provider.insync?(context, 'http', :attributes, is, { attributes: is[:attributes] })).to be_nil
+    expect(provider.insync?(context, 'http', :attributes, is, { attributes: is[:attributes] })).to be(true)
+    expect(provider.insync?(context, 'http', :attributes, is, { attributes: { 'nonProxyHosts' => ['a', 'b'], 'order' => ['x', 'y'] } })).to be(false)
+  end
+
+  it 'reads an empty string as null, at any depth' do
+    is = { attributes: { 'username' => '', 'port' => 25, 'httpProxy' => { 'host' => '' } } }
+    should = { attributes: { 'username' => nil, 'port' => 25, 'httpProxy' => { 'host' => nil } } }
+    expect(provider.insync?(context, 'email', :attributes, is, should)).to be(true)
+    expect(provider.insync?(context, 'email', :attributes, should, is)).to be(true)
+    expect(provider.insync?(context, 'email', :attributes, is, { attributes: { 'username' => 'nexus', 'port' => 25, 'httpProxy' => { 'host' => nil } } })).to be(false)
+    expect(provider.insync?(context, 'email', :attributes, is, { attributes: { 'username' => nil, 'port' => 26, 'httpProxy' => { 'host' => nil } } })).to be(false)
   end
 
   it 'sends the attributes alone without secrets' do
