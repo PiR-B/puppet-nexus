@@ -16,6 +16,7 @@ class nexus::config {
     contain nexus::config::admin
     contain nexus::config::device
     contain nexus::config::anonymous
+    contain nexus::config::realms
     contain nexus::config::email
 
     if $nexus::purge_default_repositories {
@@ -25,6 +26,7 @@ class nexus::config {
     Class['nexus::config::device']
     -> Class['nexus::config::admin']
     -> Class['nexus::config::anonymous']
+    -> Class['nexus::config::realms']
     -> Class['nexus::config::email']
   }
 }
