@@ -5,11 +5,19 @@ require 'puppet/resource_api'
 Puppet::ResourceApi.register_type(
   name: 'nexus_repository',
   docs: <<~EOS,
-        Raw provider to configure repository over the nexus repository manager rest api.
+        @summary Raw provider to configure repository over the nexus repository manager rest api.
 
         Please use the defined types instead of this one directly.
+
+        Only the attributes set in the manifest are compared with the repository's configuration:
+        fields the rest api returns without being set (newer Nexus versions add some) do not
+        report a change.
+
+        Nexus refuses a repository naming a blobstore, a routing rule, a cleanup policy or a group
+        member that does not exist: a repository is applied after the nexus_blobstore, the
+        nexus_routing_rule, the nexus_cleanup_policy and the member nexus_repository resources it names.
   EOS
-  features: ['simple_get_filter'],
+  features: ['custom_insync', 'simple_get_filter'],
   attributes: {
     ensure: {
       type: 'Enum[present, absent]',
@@ -34,6 +42,27 @@ Puppet::ResourceApi.register_type(
     attributes: {
       type: 'Hash',
       desc: 'The config settings of this repository definition.'
+    },
+    secrets: {
+      type: 'Optional[Sensitive[Hash[String[1], Data]]]',
+      desc: 'Settings Nexus does not return, like the password of the remote: merged into the attributes (nested hashes too) on every change, never compared nor shown.',
+      sensitive: true
     }
   },
 )
+
+# Nexus refuses a repository naming a blobstore, a routing rule, a cleanup policy or a member that does not exist yet
+Puppet::Type.type(:nexus_repository).instance_eval do
+  {
+    nexus_blobstore: ['storage', 'blobStoreName'],
+    nexus_routing_rule: ['routingRuleName'],
+    nexus_cleanup_policy: ['cleanup', 'policyNames'],
+    nexus_repository: ['group', 'memberNames'],
+  }.each do |type, path|
+    autorequire(type) do
+      next [] if self[:ensure].to_s == 'absent'
+
+      [path.reduce(self[:attributes]) { |value, key| value.is_a?(Hash) ? value[key] : nil }].flatten.compact
+    end
+  end
+end
