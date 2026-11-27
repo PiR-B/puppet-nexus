@@ -6,6 +6,7 @@ This module was forked from [hubspot/nexus](https://forge.puppet.com/hubspot/nex
 ## Requirements of this module
 * puppet/archive
 * puppet/extlib
+* puppetlabs/device_manager (for the resources managed through the rest api)
 * puppetlabs/stdlib
 
 ## Migration from pre 3.x versions of this module
@@ -140,6 +141,283 @@ To use nexus repository for docker you need to read the documentation for some a
   }
 ```
 Keep in mind that pushing to docker group repository is a pro feature of nexus repository manager.
+
+## Cleanup policies and tasks
+A cleanup policy selects the components to delete; the repositories it applies to name it in
+`cleanup_policy_names`. The disk space comes back when the "Admin - Compact blob store" task runs
+on the blob store. The community edition has no public rest api for cleanup policies: the provider
+then uses the endpoint of the Nexus web interface. Managing tasks needs a Nexus version whose rest
+api can create them (`POST /v1/tasks`); `GET /v1/tasks/templates` lists the task types and their
+properties.
+
+```puppet
+  nexus_cleanup_policy { 'proxy-unused':
+    format            => '*',
+    last_blob_updated => 30,
+    last_downloaded   => 60,
+  }
+
+  nexus::resource::repository::docker::proxy { 'docker-hub':
+    proxy_remote_url     => 'https://registry-1.docker.io',
+    docker_http_port     => 8082,
+    cleanup_policy_names => ['proxy-unused'],
+  }
+
+  nexus_task { 'Docker - delete unused manifests and images':
+    type            => 'repository.docker.gc',
+    frequency       => 'cron',
+    cron_expression => '0 30 1 * * ?',
+    properties      => { 'repositoryName' => '*', 'deployOffset' => 24 },
+  }
+
+  nexus_task { 'Compact docker-hub':
+    type            => 'blobstore.compact',
+    frequency       => 'cron',
+    cron_expression => '0 0 2 * * ?',
+    properties      => { 'blobstoreName' => 'docker-hub' },
+  }
+```
+
+## Security realms, LDAP and truststore
+`nexus::config::realms` (included by `nexus::config` with `manage_api_resources`, set in Hiera) sets the active realms in order;
+the others are deactivated. The Docker
+bearer token realm is needed for anonymous docker pull, and `LdapRealm` for the users of an
+LDAP server. A connection over ldaps with `use_trust_store` needs the certificate authority of the
+server in the Nexus truststore. With `ldap_groups_as_roles`, the members of an LDAP group get the
+Nexus role whose id is the name of the group.
+
+```yaml
+nexus::config::realms::active:
+  - NexusAuthenticatingRealm
+  - DockerToken
+  - LdapRealm
+```
+
+```puppet
+  nexus_truststore_certificate { 'Example Root CA':
+    pem => file('profile/example-root-ca.pem'),
+  }
+
+  nexus_ldap_server { 'directory':
+    protocol                 => 'ldaps',
+    use_trust_store          => true,
+    host                     => 'ldap.example.com',
+    port                     => 636,
+    search_base              => 'dc=example,dc=com',
+    auth_scheme              => 'SIMPLE',
+    auth_username            => 'uid=nexus,ou=people,dc=example,dc=com',
+    auth_password            => Sensitive('secret'),
+    user_base_dn             => 'ou=people',
+    user_object_class        => 'person',
+    ldap_groups_as_roles     => true,
+    group_type               => 'dynamic',
+    user_member_of_attribute => 'memberOf',
+  }
+
+  nexus_role { 'nexus-admins':
+    id    => 'nexus-admins',
+    name  => 'nexus-admins',
+    roles => ['nx-admin'],
+  }
+```
+
+## Privileges, content selectors and roles
+A role combines privileges. Next to the built-in privileges, `nexus_privilege` makes narrow ones:
+the actions on one repository, on the content a `nexus_content_selector` picks in it, or on a part
+of Nexus like the metrics. Nexus refuses a privilege naming a repository or a content selector that
+does not exist, and a role naming a privilege or a role that does not exist: each is applied after
+the resources it names, and a content selector being removed is removed after the privileges.
+The privileges and the roles of a role are compared in any order.
+
+```puppet
+  # A CI job may push and pull the images under team/ in one docker repository, nothing else
+  nexus_content_selector { 'team-images':
+    description => 'The images under team/',
+    expression  => 'format == "docker" and path =^ "/v2/team/"',
+  }
+
+  nexus_privilege { 'team-images-push':
+    type             => 'repository-content-selector',
+    format           => 'docker',
+    repository       => 'docker-hosted',
+    content_selector => 'team-images',
+    actions          => ['browse', 'read', 'edit', 'add'],
+  }
+
+  nexus_role { 'team-ci':
+    id         => 'team-ci',
+    name       => 'team-ci',
+    privileges => ['team-images-push'],
+  }
+
+  # A monitoring system may read the metrics only
+  nexus_privilege { 'metrics-read':
+    type    => 'application',
+    domain  => 'metrics',
+    actions => ['read'],
+  }
+
+  nexus_role { 'metrics-reader':
+    id         => 'metrics-reader',
+    name       => 'metrics-reader',
+    privileges => ['metrics-read'],
+  }
+```
+
+## Raw repositories, routing rules and blobstore quotas
+A raw proxy repository fetches a file from its remote on the first download and serves the cached
+copy after that, like the release files of projects hosted on GitHub. A routing rule limits the
+paths a proxy passes to its remote, and a raw group serves several raw repositories under one url.
+A soft quota on a file blobstore turns the "Blob Stores Quota" status check unhealthy once it is
+exceeded; Nexus keeps writing to the blobstore. Its limit is in bytes.
+
+A repository is applied after the blobstore, the routing rule and the group members it names, and a
+blobstore or a routing rule being removed is removed after the repositories: no `require` is needed.
+
+```puppet
+  nexus::resource::blobstore::file { 'github-releases':
+    soft_quota => { 'type' => 'spaceRemainingQuota', 'limit' => 10737418240 },
+  }
+
+  nexus_routing_rule { 'github-projects':
+    mode     => 'allow',
+    matchers => ['^/prometheus/node_exporter/releases/download/.*'],
+  }
+
+  nexus::resource::repository::raw::proxy { 'github-releases':
+    proxy_remote_url      => 'https://github.com',
+    proxy_content_max_age => -1,
+    routing_rule          => 'github-projects',
+  }
+  # https://nexus.example.com/repository/github-releases/<owner>/<project>/releases/download/<tag>/<file>
+
+  nexus::resource::repository::raw::hosted { 'raw-hosted':
+    storage_blob_store_name => 'github-releases',
+  }
+
+  nexus::resource::repository::raw::group { 'files':
+    repositories            => ['raw-hosted', 'github-releases'],
+    storage_blob_store_name => 'github-releases',
+  }
+```
+
+## System settings
+These classes are included by `nexus::config` (with `manage_api_resources`) and manage nothing until they
+are given a value in Hiera:
+
+* `nexus::config::base_url`: the public url of Nexus behind a reverse proxy (the `baseurl` capability,
+  see `nexus_capability`).
+* `nexus::config::eula`: accept the end user license agreement of the community edition, which answers
+  every download and upload with 403 until it is accepted. Set `accept` only if you agree to
+  [that agreement](https://links.sonatype.com/products/nxrm/ce-eula).
+* `nexus::config::telemetry`: acknowledge the mandatory telemetry, which keeps the "Baseline Telemetry"
+  status check unhealthy until it is acknowledged.
+
+These classes are not included by `nexus::config` (once included, a setting changed in the web interface
+is set back), and take effect on the Nexus versions that have the setting:
+
+* `nexus::config::http`: the outbound http client of the proxy repositories (a forward proxy, the hosts
+  reached without it, the timeout and the retries).
+* `nexus::config::ssrf_protection`: the private and loopback addresses Nexus may connect to on behalf
+  of a setting, like an smtp server on the local network. Allow an address or a host name one by one:
+  Nexus 3.98 stores a range without applying it.
+* `nexus::config::secrets`: the key Nexus encrypts its stored secrets with, instead of its default key.
+  Puppet writes the key file and the `nexus.secrets.file` property, restarts Nexus, then has it encrypt
+  the stored secrets again with the key (`nexus_secrets_key`). To rotate it, move the current key to
+  `previous_keys` and give a new `key_id` and `key`. Keep every key: the secrets stored with one cannot be
+  read without it, a restored backup included. The run that changes the key file restarts Nexus:
+  `nexus_secrets_key` waits for it to start again, and the other rest api resources come after it when
+  `nexus::config` manages the admin user.
+
+```yaml
+lookup_options:
+  nexus::config::secrets::key:
+    convert_to: Sensitive
+  nexus::config::secrets::previous_keys:
+    convert_to: Sensitive
+nexus::config::base_url::url: 'https://nexus.example.com'
+nexus::config::http::http_proxy:
+  host: 'proxy.example.com'
+  port: 3128
+nexus::config::http::https_proxy:
+  host: 'proxy.example.com'
+  port: 3128
+nexus::config::http::non_proxy_hosts:
+  - '*.example.com'
+nexus::config::ssrf_protection::allowed_domains:
+  - 'smtp.example.com'
+nexus::config::secrets::key_id: 'key-2027'
+nexus::config::secrets::key: ENC[PKCS7,...]
+nexus::config::secrets::previous_keys:
+  key-2026: ENC[PKCS7,...]
+```
+
+```puppet
+  include nexus::config::http
+  include nexus::config::ssrf_protection
+  include nexus::config::secrets
+```
+
+## Webhooks and memory
+A `nexus_repository_webhook` posts the events of a repository to a url: `component` (a component created,
+updated or deleted, like an image pushed to a docker repository) and `asset`. With a secret, the JSON body is
+signed with HMAC-SHA1 in the `X-Nexus-Webhook-Signature` header. A receiver on a private address must be allowed
+in `nexus::config::ssrf_protection`. `nexus::config::vmoptions` sets the heap and the direct memory of the
+Java virtual machine in `nexus.vmoptions`; a change restarts Nexus.
+
+```puppet
+  nexus_repository_webhook { 'docker-hosted images':
+    repository => 'docker-hosted',
+    events     => ['component'],
+    url        => 'https://hooks.example.com/nexus',
+    secret     => Sensitive('hmac-key'),
+  }
+```
+
+```yaml
+nexus::config::vmoptions::heap_min: '4g'
+nexus::config::vmoptions::heap_max: '4g'
+```
+
+## Passwords
+Nexus returns no password. The password of an active `nexus_user` is compared by logging in with it, and
+set again when the login fails; the password of a disabled user is not compared. The bind password of a
+`nexus_ldap_server`, the smtp password of `nexus::config::email`, the password of the http proxy and the
+password of a proxy repository's remote (`authentication`) are sent with every change but never compared:
+a new one is sent with the next change of another setting. The password of a `nexus_user` or of a
+`nexus_ldap_server` is not shown in the logs, the debug output or the reports, also when the manifest does
+not give it as `Sensitive`. Give every password as `Sensitive` all the same (in Hiera, `lookup_options`
+with `convert_to: Sensitive`), and a hash holding one (the `authentication` of a proxy repository, a proxy
+of `nexus::config::http`, `nexus::config::secrets::previous_keys`) as a whole `Sensitive`: only then is it
+left out of the catalog, as PuppetDB stores it. The admin password reaches the rest api through a
+credentials file the module writes the same way. A password property of a `nexus_capability` goes in its
+`secrets`; one Nexus holds but the manifest does not give is kept. The credentials of an S3 or Azure
+blobstore go in the `secrets` of its `nexus_blobstore`, which are sent but never compared nor shown.
+
+To change the admin password, set the new one in `nexus::config::admin::password` and the current one in
+`nexus::config::admin::previous_password` for the run that changes it: Puppet logs in with the previous
+one until Nexus has the new one. Remove the previous one afterwards.
+
+## Order of the resources
+Every rest api resource is applied after the Nexus service, and after the admin user whose password
+Puppet logs in with when `nexus::config` manages it, but `nexus_secrets_key`, which comes before the admin
+user to wait for Nexus after a new key restarts it. Then each resource comes after what it names, as
+Nexus refuses a name that does not exist: a repository after its blobstore, routing rule, cleanup
+policies and group members; a privilege after its repository and content selector; a role after its
+privileges and roles; a user after its roles; a task after the repository or blobstore its properties
+name. What is removed goes the other way where Nexus refuses to remove what is in use: a blobstore, a
+routing rule or a content selector after the resources that used it. No `require` is needed. The roles
+of the managed admin user (`nexus::config::admin::roles`) must be built-in ones, like `nx-admin`: a role
+of the catalog comes after the admin user. The class `nexus` collects the resources of these types to order
+them, which realizes the virtual ones.
+
+## Comparison of repository and blobstore settings
+A repository or a blobstore is compared on the settings its defined type sets: the fields a newer
+Nexus version adds to the rest api answers, and the credentials Nexus never returns, do not report a change.
+
+## Errors
+A change Nexus refuses fails the resource, and the run reports it (with `--detailed-exitcodes`, exit code 4
+or 6): the message of Nexus is in the error.
 
 ## TODO
 * Find a way to not require a version to be passed to Class['nexus']

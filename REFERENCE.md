@@ -11,16 +11,24 @@
 * [`nexus`](#nexus): Install and configure Sonatype Nexus Repository Manager 3.
 * [`nexus::config::admin`](#nexus--config--admin): Manage the nexus repository manager administrator account
 * [`nexus::config::anonymous`](#nexus--config--anonymous): Manage if anonymous user have access to nexus repository manager
+* [`nexus::config::base_url`](#nexus--config--base_url): Manage the base url of nexus repository manager
 * [`nexus::config::default_repositories`](#nexus--config--default_repositories): Removes the default repositories for maven and nuget
-* [`nexus::config::device`](#nexus--config--device): Create puppet device config used to connect to the rest api
 * [`nexus::config::email`](#nexus--config--email): Manage the nexus repository manager email settings
+* [`nexus::config::eula`](#nexus--config--eula): Accept the end user license agreement of the community edition
+* [`nexus::config::http`](#nexus--config--http): Manage the outbound http client of nexus repository manager
 * [`nexus::config::postgresql_datastore`](#nexus--config--postgresql_datastore): Manage the nexus postgresql datastore settings
 * [`nexus::config::properties`](#nexus--config--properties): A short summary of the purpose of this class
+* [`nexus::config::realms`](#nexus--config--realms): Manage the active security realms of nexus repository manager
+* [`nexus::config::secrets`](#nexus--config--secrets): Manage the key nexus repository manager encrypts its secrets with
+* [`nexus::config::ssrf_protection`](#nexus--config--ssrf_protection): Manage the protection against server side request forgery
+* [`nexus::config::telemetry`](#nexus--config--telemetry): Acknowledge the mandatory telemetry of nexus repository manager
+* [`nexus::config::vmoptions`](#nexus--config--vmoptions): Manage the memory of the Java virtual machine of nexus repository manager
 * [`nexus::plugin::composer`](#nexus--plugin--composer): Install the composer repository format plugin
 
 #### Private Classes
 
 * `nexus::config`: Configure nexus repository manager
+* `nexus::config::device`: Manage the device of the rest api of nexus repository manager
 * `nexus::package`: Install the Nexus Repository Manager package
 * `nexus::plugin`: Base class used by plugin classes
 * `nexus::service`: Maintains the Nexus service
@@ -30,25 +38,51 @@
 
 * [`nexus::resource::blobstore::file`](#nexus--resource--blobstore--file): Resource to manage (local) file blobstore
 * [`nexus::resource::repository::apt::proxy`](#nexus--resource--repository--apt--proxy): Resource to manage apt proxy repository
+* [`nexus::resource::repository::composer::proxy`](#nexus--resource--repository--composer--proxy): Resource to manage composer proxy repository
 * [`nexus::resource::repository::docker::group`](#nexus--resource--repository--docker--group): Resource to manage docker group repository
 * [`nexus::resource::repository::docker::hosted`](#nexus--resource--repository--docker--hosted): Resource to manage docker hosted repository
 * [`nexus::resource::repository::docker::proxy`](#nexus--resource--repository--docker--proxy): Resource to manage docker proxy repository
+* [`nexus::resource::repository::go::proxy`](#nexus--resource--repository--go--proxy): Resource to manage go proxy repository
 * [`nexus::resource::repository::npm::group`](#nexus--resource--repository--npm--group): Resource to manage npm group repository
 * [`nexus::resource::repository::npm::hosted`](#nexus--resource--repository--npm--hosted): Resource to manage npm hosted repository
 * [`nexus::resource::repository::npm::proxy`](#nexus--resource--repository--npm--proxy): Resource to manage npm proxy repository
 * [`nexus::resource::repository::pypi::proxy`](#nexus--resource--repository--pypi--proxy): Resource to manage PyPi proxy repository
+* [`nexus::resource::repository::raw::group`](#nexus--resource--repository--raw--group): Resource to manage raw group repository
 * [`nexus::resource::repository::raw::hosted`](#nexus--resource--repository--raw--hosted): Resource to manage raw hosted repository
+* [`nexus::resource::repository::raw::proxy`](#nexus--resource--repository--raw--proxy): Resource to manage raw proxy repository
 * [`nexus::resource::repository::rubygems::proxy`](#nexus--resource--repository--rubygems--proxy): Resource to manage RubyGems proxy repository
 * [`nexus::resource::repository::yum::hosted`](#nexus--resource--repository--yum--hosted): Resource to manage yum hosted repository
 * [`nexus::resource::repository::yum::proxy`](#nexus--resource--repository--yum--proxy): Resource to manage yum proxy repository
 
 ### Resource types
 
-* [`nexus_blobstore`](#nexus_blobstore): Raw provider to configure blobstore over the nexus repository manager rest api.  Please use the defined types instead of this one directly.
-* [`nexus_repository`](#nexus_repository): Raw provider to configure repository over the nexus repository manager rest api.  Please use the defined types instead of this one directly.
+* [`nexus_blobstore`](#nexus_blobstore): Raw provider to configure blobstore over the nexus repository manager rest api.  Please use the defined types instead of this one directly.  
+* [`nexus_capability`](#nexus_capability): Manage a capability of nexus repository manager, like the base url.
+* [`nexus_cleanup_policy`](#nexus_cleanup_policy): Manage a cleanup policy of nexus repository manager.
+* [`nexus_content_selector`](#nexus_content_selector): Manage a content selector of nexus repository manager.
+* [`nexus_eula`](#nexus_eula): Accept the end user license agreement of the community edition of nexus repository manager.
+* [`nexus_ldap_server`](#nexus_ldap_server): Manage an LDAP server connection of nexus repository manager.
+* [`nexus_privilege`](#nexus_privilege): Manage a custom privilege of nexus repository manager.
+* [`nexus_repository`](#nexus_repository): Raw provider to configure repository over the nexus repository manager rest api.
+* [`nexus_repository_webhook`](#nexus_repository_webhook): Manage a webhook of a repository of nexus repository manager.
 * [`nexus_role`](#nexus_role): Manage nexus repository roles
+* [`nexus_routing_rule`](#nexus_routing_rule): Manage a routing rule of nexus repository manager.
+* [`nexus_secrets_key`](#nexus_secrets_key): Have nexus repository manager encrypt its stored secrets again with a key.
 * [`nexus_setting`](#nexus_setting): Raw provider to set settings over the nexus repository manager rest api.  Please use nexus::config::* classes instead of this one directly.
+* [`nexus_task`](#nexus_task): Manage a scheduled task of nexus repository manager.
+* [`nexus_telemetry_acknowledgement`](#nexus_telemetry_acknowledgement): Acknowledge that the telemetry of nexus repository manager is mandatory.
+* [`nexus_truststore_certificate`](#nexus_truststore_certificate): Manage a certificate of the nexus repository manager truststore.
 * [`nexus_user`](#nexus_user): Manage nexus repository users
+
+### Functions
+
+* [`nexus::digest`](#nexus--digest): The SHA-256 digest of a value, in hexadecimal: tells a value apart without holding it.
+* [`nexus::to_json`](#nexus--to_json): Write data as indented JSON, without a dependency on a particular stdlib version.
+
+### Data types
+
+* [`Nexus::Authentication`](#Nexus--Authentication): The credentials of the remote of a proxy repository
+* [`Nexus::Proxy`](#Nexus--Proxy): A forward proxy of the outbound http client
 
 ## Classes
 
@@ -279,6 +313,7 @@ The following parameters are available in the `nexus::config::admin` class:
 * [`last_name`](#-nexus--config--admin--last_name)
 * [`email_address`](#-nexus--config--admin--email_address)
 * [`roles`](#-nexus--config--admin--roles)
+* [`previous_password`](#-nexus--config--admin--previous_password)
 * [`password`](#-nexus--config--admin--password)
 
 ##### <a name="-nexus--config--admin--username"></a>`username`
@@ -317,9 +352,21 @@ Default value: `'admin@example.org'`
 
 Data type: `Array[String[1]]`
 
-The assigned roles of the administrator. It should include 'nx-admin'.
+The assigned roles of the administrator. It should include 'nx-admin'. Built-in roles only: the
+other rest api resources, the nexus_role resources included, are applied after the admin user, so
+a role of the catalog here would make a dependency cycle.
 
 Default value: `['nx-admin']`
+
+##### <a name="-nexus--config--admin--previous_password"></a>`previous_password`
+
+Data type: `Optional[Variant[String[1], Sensitive[String[1]]]]`
+
+The password Nexus has, for the run that changes the password: Puppet logs in with it until the
+admin user has the new one. Without it, a changed password is refused by Nexus and every rest api
+resource fails. Remove it once the change is applied.
+
+Default value: `undef`
 
 ##### <a name="-nexus--config--admin--password"></a>`password`
 
@@ -373,6 +420,34 @@ Realm name used for anonymous user.
 
 Default value: `'NexusAuthorizingRealm'`
 
+### <a name="nexus--config--base_url"></a>`nexus::config::base_url`
+
+The url Nexus uses for the links it makes (the url of a repository in the rest api, in the web
+interface, in some redirects): behind a reverse proxy, the public url rather than the one Nexus
+listens on.
+
+#### Examples
+
+##### In Hiera
+
+```puppet
+nexus::config::base_url::url: 'https://nexus.example.com'
+```
+
+#### Parameters
+
+The following parameters are available in the `nexus::config::base_url` class:
+
+* [`url`](#-nexus--config--base_url--url)
+
+##### <a name="-nexus--config--base_url--url"></a>`url`
+
+Data type: `Optional[Stdlib::HTTPUrl]`
+
+The public url of Nexus, like https://nexus.example.com. Not managed when undef.
+
+Default value: `undef`
+
 ### <a name="nexus--config--default_repositories"></a>`nexus::config::default_repositories`
 
 Removes the default repositories for maven and nuget
@@ -384,10 +459,6 @@ Removes the default repositories for maven and nuget
 ```puppet
 include nexus::config::default_repositories
 ```
-
-### <a name="nexus--config--device"></a>`nexus::config::device`
-
-Create puppet device config used to connect to the rest api
 
 ### <a name="nexus--config--email"></a>`nexus::config::email`
 
@@ -430,7 +501,8 @@ Default value: `false`
 
 Data type: `Stdlib::Host`
 
-The smtp host to connect to.
+The smtp host to connect to. Newer Nexus versions refuse a host on a private or loopback address
+unless it is allowed in nexus::config::ssrf_protection.
 
 Default value: `'localhost'`
 
@@ -452,9 +524,11 @@ Default value: `''`
 
 ##### <a name="-nexus--config--email--password"></a>`password`
 
-Data type: `Optional[String[1]]`
+Data type: `Optional[Variant[String[1], Sensitive[String[1]]]]`
 
-The password to connect to the smtp server.
+The password to connect to the smtp server. Nexus does not return it: it is never compared nor
+shown, and a new one is sent with the next change of another setting. Give it as Sensitive to keep
+it out of the catalog PuppetDB stores.
 
 Default value: `undef`
 
@@ -514,6 +588,116 @@ Use certificates stored in the Nexus truststore to connect to external systems.
 
 Default value: `false`
 
+### <a name="nexus--config--eula"></a>`nexus::config::eula`
+
+The community edition answers every download and upload with 403 until its end user license
+agreement (https://links.sonatype.com/products/nxrm/ce-eula) is accepted. With accept set to true,
+Puppet accepts it on your behalf: set it only if you agree to that agreement. With false (the
+default), nothing is managed, and an agreement accepted in the web interface stays accepted.
+
+#### Examples
+
+##### In Hiera, once you agreed to the end user license agreement
+
+```puppet
+nexus::config::eula::accept: true
+```
+
+#### Parameters
+
+The following parameters are available in the `nexus::config::eula` class:
+
+* [`accept`](#-nexus--config--eula--accept)
+
+##### <a name="-nexus--config--eula--accept"></a>`accept`
+
+Data type: `Boolean`
+
+Accept the end user license agreement.
+
+Default value: `false`
+
+### <a name="nexus--config--http"></a>`nexus::config::http`
+
+Every proxy repository fetches from its remote with these settings: a forward proxy for http and
+https, the hosts reached without it, the timeout and the retries. This class is not included by
+nexus::config: include it, and set its parameters in Hiera to manage them; once included, a
+setting changed in the web interface is set back.
+
+A password of the proxy is sent with every change but never compared nor shown: Nexus returns it
+masked. A new one is sent with the next change of another setting.
+
+#### Examples
+
+##### Through the forward proxy of the network, but for the internal hosts
+
+```puppet
+class { 'nexus::config::http':
+  http_proxy      => { 'host' => 'proxy.example.com', 'port' => 3128 },
+  non_proxy_hosts => ['*.example.com'],
+}
+```
+
+#### Parameters
+
+The following parameters are available in the `nexus::config::http` class:
+
+* [`http_proxy`](#-nexus--config--http--http_proxy)
+* [`https_proxy`](#-nexus--config--http--https_proxy)
+* [`non_proxy_hosts`](#-nexus--config--http--non_proxy_hosts)
+* [`timeout`](#-nexus--config--http--timeout)
+* [`retries`](#-nexus--config--http--retries)
+* [`user_agent`](#-nexus--config--http--user_agent)
+
+##### <a name="-nexus--config--http--http_proxy"></a>`http_proxy`
+
+Data type: `Optional[Variant[Nexus::Proxy, Sensitive[Nexus::Proxy]]]`
+
+The proxy for http remotes: host and port, and a username and a password if it asks for them.
+Give the whole hash as Sensitive to keep the password out of the catalog PuppetDB stores.
+
+Default value: `undef`
+
+##### <a name="-nexus--config--http--https_proxy"></a>`https_proxy`
+
+Data type: `Optional[Variant[Nexus::Proxy, Sensitive[Nexus::Proxy]]]`
+
+The proxy for https remotes, which most remotes are: set it too when they must go through a proxy.
+
+Default value: `undef`
+
+##### <a name="-nexus--config--http--non_proxy_hosts"></a>`non_proxy_hosts`
+
+Data type: `Array[String[1]]`
+
+The hosts reached without the proxy, like *.example.com or 192.0.2.10.
+
+Default value: `[]`
+
+##### <a name="-nexus--config--http--timeout"></a>`timeout`
+
+Data type: `Integer[1, 3600]`
+
+How long to wait for a remote, in seconds.
+
+Default value: `20`
+
+##### <a name="-nexus--config--http--retries"></a>`retries`
+
+Data type: `Integer[0, 10]`
+
+How many times to retry after a connection or a socket timeout.
+
+Default value: `2`
+
+##### <a name="-nexus--config--http--user_agent"></a>`user_agent`
+
+Data type: `String`
+
+Appended to the user agent Nexus sends.
+
+Default value: `''`
+
 ### <a name="nexus--config--postgresql_datastore"></a>`nexus::config::postgresql_datastore`
 
 Only available in Sonatype Nexus Repository Pro
@@ -529,6 +713,255 @@ A description of what this class does
 ```puppet
 include nexus::config::properties
 ```
+
+### <a name="nexus--config--realms"></a>`nexus::config::realms`
+
+nexus::config includes this class: set the realms in Hiera.
+
+#### Examples
+
+##### Activate the local, Docker bearer token and LDAP realms (Hiera)
+
+```puppet
+nexus::config::realms::active:
+  - NexusAuthenticatingRealm
+  - DockerToken
+  - LdapRealm
+```
+
+#### Parameters
+
+The following parameters are available in the `nexus::config::realms` class:
+
+* [`active`](#-nexus--config--realms--active)
+
+##### <a name="-nexus--config--realms--active"></a>`active`
+
+Data type: `Optional[Array[String[1], 1]]`
+
+The realms to activate, in the order Nexus asks them; the realms not listed are deactivated.
+The ids are those of the rest api endpoint /v1/security/realms/available, like
+NexusAuthenticatingRealm, DockerToken (Docker bearer token, needed for anonymous docker pull)
+or LdapRealm. Not managed when undef. Keep NexusAuthenticatingRealm: Puppet logs in to the rest
+api as a local user, and without that realm every later change is refused.
+
+Default value: `undef`
+
+### <a name="nexus--config--secrets"></a>`nexus::config::secrets`
+
+Nexus encrypts the secrets it stores (the bind password of an LDAP server, the credentials of a
+proxy repository, the smtp password...). Without a key of its own it uses a default key, the same
+in every installation, and reports the "Default Secret Encryption Key" status check as unhealthy.
+With a key, this class writes the key file (readable by the nexus user only) and the
+nexus.secrets.file property, restarts Nexus, then has Nexus encrypt the stored secrets again with
+the key (see nexus_secrets_key).
+
+To rotate the key, move the current one to previous_keys and give a new key_id and key: Nexus
+needs the previous keys to read the secrets stored with them, until they are encrypted again (and
+a restored backup needs them too). Keep every key: the secrets stored with it cannot be read without it.
+
+Changing the key file restarts Nexus: nexus_secrets_key waits for it to start again, and the other
+rest api resources come after it when nexus::config manages the admin user. Nexus reports the
+outcome of the re-encryption in its log only. Declare the class nexus before this one in the
+manifest (the order of the code, not a relationship: the key file notifies the service of class
+nexus, so Class['nexus'] -> Class['nexus::config::secrets'] would be a dependency cycle). This
+class is not included by nexus::config: include it, and set its parameters in Hiera. It needs the
+rest api device, which the class nexus declares with manage_config and manage_api_resources.
+
+#### Examples
+
+##### In Hiera, the keys encrypted and Sensitive, after a rotation
+
+```puppet
+lookup_options:
+  nexus::config::secrets::key:
+    convert_to: Sensitive
+  nexus::config::secrets::previous_keys:
+    convert_to: Sensitive
+nexus::config::secrets::key_id: 'key-2027'
+nexus::config::secrets::key: ENC[PKCS7,...]
+nexus::config::secrets::previous_keys:
+  key-2026: ENC[PKCS7,...]
+```
+
+#### Parameters
+
+The following parameters are available in the `nexus::config::secrets` class:
+
+* [`key`](#-nexus--config--secrets--key)
+* [`key_id`](#-nexus--config--secrets--key_id)
+* [`previous_keys`](#-nexus--config--secrets--previous_keys)
+* [`key_file`](#-nexus--config--secrets--key_file)
+
+##### <a name="-nexus--config--secrets--key"></a>`key`
+
+Data type: `Variant[String[1], Sensitive[String[1]]]`
+
+The key, like 32 random bytes in base64 (openssl rand -base64 32), from encrypted Hiera data. A
+String or a Sensitive: make it Sensitive (lookup_options convert_to) to keep it out of the catalog
+PuppetDB stores; the key file is never shown either way.
+
+##### <a name="-nexus--config--secrets--key_id"></a>`key_id`
+
+Data type: `Pattern[/\A[A-Za-z0-9._-]+\z/]`
+
+The name of the key. Use a new one with a new key: Nexus finds the key of a secret by its name, so
+another value under the same name makes the secrets stored with the first one unreadable. Puppet
+reports it (see nexus_secrets_key) but only once Nexus has the new key file.
+
+Default value: `'puppet'`
+
+##### <a name="-nexus--config--secrets--previous_keys"></a>`previous_keys`
+
+Data type: `Variant[Hash[String[1], Variant[String[1], Sensitive[String[1]]]], Sensitive[Hash[String[1], String[1]]]]`
+
+The keys used before, by name, kept in the key file. Give the whole hash as Sensitive (in Hiera,
+lookup_options convert_to) to keep them out of the catalog PuppetDB stores.
+
+Default value: `{}`
+
+##### <a name="-nexus--config--secrets--key_file"></a>`key_file`
+
+Data type: `Optional[Stdlib::Absolutepath]`
+
+Where the key file is written: by default etc/secrets.json in the work directory of Nexus.
+
+Default value: `undef`
+
+### <a name="nexus--config--ssrf_protection"></a>`nexus::config::ssrf_protection`
+
+Newer Nexus versions refuse to connect to a private or a loopback address on behalf of a
+setting, like an SMTP server on the local network (see nexus::config::email), unless the
+address or the host name is allowed here. This class is not included by nexus::config: include
+it, and set its parameters in Hiera, on a Nexus version that has this setting.
+
+#### Examples
+
+##### Allow the SMTP relay of the local network
+
+```puppet
+class { 'nexus::config::ssrf_protection':
+  allowed_domains => ['smtp.example.com'],
+}
+```
+
+#### Parameters
+
+The following parameters are available in the `nexus::config::ssrf_protection` class:
+
+* [`enabled`](#-nexus--config--ssrf_protection--enabled)
+* [`allowed_ips`](#-nexus--config--ssrf_protection--allowed_ips)
+* [`allowed_domains`](#-nexus--config--ssrf_protection--allowed_domains)
+
+##### <a name="-nexus--config--ssrf_protection--enabled"></a>`enabled`
+
+Data type: `Boolean`
+
+Refuse the private and loopback addresses that are not allowed.
+
+Default value: `true`
+
+##### <a name="-nexus--config--ssrf_protection--allowed_ips"></a>`allowed_ips`
+
+Data type: `Array[Pattern[/\A[0-9A-Fa-f:.]+\z/]]`
+
+The addresses allowed (IPv4 or IPv6), one by one: Nexus 3.98 stores a range or a pattern but does
+not apply it.
+
+Default value: `[]`
+
+##### <a name="-nexus--config--ssrf_protection--allowed_domains"></a>`allowed_domains`
+
+Data type: `Array[Stdlib::Host]`
+
+The host names allowed, like smtp.example.com.
+
+Default value: `[]`
+
+### <a name="nexus--config--telemetry"></a>`nexus::config::telemetry`
+
+Newer Nexus versions send telemetry that cannot be turned off, and report the "Baseline Telemetry"
+status check (/service/rest/v1/status/check) as unhealthy until an administrator acknowledges it.
+With acknowledge set to true, Puppet records that acknowledgement on your behalf. With false (the
+default), nothing is managed.
+
+#### Examples
+
+##### In Hiera
+
+```puppet
+nexus::config::telemetry::acknowledge: true
+```
+
+#### Parameters
+
+The following parameters are available in the `nexus::config::telemetry` class:
+
+* [`acknowledge`](#-nexus--config--telemetry--acknowledge)
+
+##### <a name="-nexus--config--telemetry--acknowledge"></a>`acknowledge`
+
+Data type: `Boolean`
+
+Acknowledge that the telemetry is mandatory.
+
+Default value: `false`
+
+### <a name="nexus--config--vmoptions"></a>`nexus::config::vmoptions`
+
+Sets the heap and the direct memory in the nexus.vmoptions file of the installation; a change
+restarts Nexus (the next rest api resources of the run wait for it to answer again). Each option is
+managed only when it is given. nexus::config includes this class.
+
+#### Examples
+
+##### In Hiera
+
+```puppet
+nexus::config::vmoptions::heap_min: '4g'
+nexus::config::vmoptions::heap_max: '4g'
+```
+
+#### Parameters
+
+The following parameters are available in the `nexus::config::vmoptions` class:
+
+* [`heap_min`](#-nexus--config--vmoptions--heap_min)
+* [`heap_max`](#-nexus--config--vmoptions--heap_max)
+* [`max_direct_memory`](#-nexus--config--vmoptions--max_direct_memory)
+* [`file`](#-nexus--config--vmoptions--file)
+
+##### <a name="-nexus--config--vmoptions--heap_min"></a>`heap_min`
+
+Data type: `Optional[Pattern[/\A[1-9][0-9]*[kKmMgG]\z/]]`
+
+The initial heap (-Xms), like 2703m or 4g. Sonatype advises the same value as heap_max.
+
+Default value: `undef`
+
+##### <a name="-nexus--config--vmoptions--heap_max"></a>`heap_max`
+
+Data type: `Optional[Pattern[/\A[1-9][0-9]*[kKmMgG]\z/]]`
+
+The largest heap (-Xmx), like 2703m or 4g.
+
+Default value: `undef`
+
+##### <a name="-nexus--config--vmoptions--max_direct_memory"></a>`max_direct_memory`
+
+Data type: `Optional[Pattern[/\A[1-9][0-9]*[kKmMgG]\z/]]`
+
+The largest direct memory (-XX:MaxDirectMemorySize), like 2703m.
+
+Default value: `undef`
+
+##### <a name="-nexus--config--vmoptions--file"></a>`file`
+
+Data type: `Optional[Stdlib::Absolutepath]`
+
+The nexus.vmoptions file: by default the one of the installation (see nexus::package_type).
+
+Default value: `undef`
 
 ### <a name="nexus--plugin--composer"></a>`nexus::plugin::composer`
 
@@ -570,7 +1003,15 @@ Resource to manage (local) file blobstore
 ##### 
 
 ```puppet
-nexus::blobstore::file { 'apt-hosted': }
+nexus::resource::blobstore::file { 'apt-hosted': }
+```
+
+##### Report when less than 10 GB is left on the disk of the blobstore
+
+```puppet
+nexus::resource::blobstore::file { 'docker-hosted':
+  soft_quota => { 'type' => 'spaceRemainingQuota', 'limit' => 10737418240 },
+}
 ```
 
 #### Parameters
@@ -579,6 +1020,7 @@ The following parameters are available in the `nexus::resource::blobstore::file`
 
 * [`ensure`](#-nexus--resource--blobstore--file--ensure)
 * [`path`](#-nexus--resource--blobstore--file--path)
+* [`soft_quota`](#-nexus--resource--blobstore--file--soft_quota)
 
 ##### <a name="-nexus--resource--blobstore--file--ensure"></a>`ensure`
 
@@ -597,6 +1039,25 @@ working directory as base path. The nexus (service) user needs write access to t
 
 Default value: `$title`
 
+##### <a name="-nexus--resource--blobstore--file--soft_quota"></a>`soft_quota`
+
+Data type:
+
+```puppet
+Optional[Struct[{
+        type  => Enum['spaceUsedQuota', 'spaceRemainingQuota'],
+        limit => Integer[1],
+  }]]
+```
+
+A soft quota, which Nexus does not enforce: once it is exceeded, the "Blob Stores Quota" status
+check (/service/rest/v1/status/check) turns unhealthy and a warning is logged. type is
+spaceUsedQuota (the blobstore uses more than limit) or spaceRemainingQuota (less than limit is
+left on its disk); limit is in bytes (the rest api documentation says megabytes, but Nexus reads
+bytes). Unset, the blobstore has no quota, and one set in Nexus is removed.
+
+Default value: `undef`
+
 ### <a name="nexus--resource--repository--apt--proxy"></a>`nexus::resource::repository::apt::proxy`
 
 Resource to manage apt proxy repository
@@ -606,7 +1067,7 @@ Resource to manage apt proxy repository
 ##### 
 
 ```puppet
-nexus::repository::apt::proxy { 'apt-debian':
+nexus::resource::repository::apt::proxy { 'apt-debian':
    apt_distribution => $facts['os']['distro']['codename'],
    proxy_remote_url => 'https://deb.debian.org/debian/',
 }
@@ -631,6 +1092,7 @@ The following parameters are available in the `nexus::resource::repository::apt:
 * [`storage_strict_content_type_validation`](#-nexus--resource--repository--apt--proxy--storage_strict_content_type_validation)
 * [`storage_write_policy`](#-nexus--resource--repository--apt--proxy--storage_write_policy)
 * [`cleanup_policy_names`](#-nexus--resource--repository--apt--proxy--cleanup_policy_names)
+* [`routing_rule`](#-nexus--resource--repository--apt--proxy--routing_rule)
 
 ##### <a name="-nexus--resource--repository--apt--proxy--apt_distribution"></a>`apt_distribution`
 
@@ -745,9 +1207,168 @@ Default value: `'ALLOW'`
 
 Data type: `Array[String[1]]`
 
-Apply a list of cleanup policies to the repository. If a cleanup policy doesn't exist, nothing happens.
+Apply a list of cleanup policies to the repository. Nexus refuses a policy that does not exist:
+the nexus_cleanup_policy resources named here are applied first (see nexus_repository).
 
 Default value: `[]`
+
+##### <a name="-nexus--resource--repository--apt--proxy--routing_rule"></a>`routing_rule`
+
+Data type: `Optional[String[1]]`
+
+The name of a routing rule (see nexus_routing_rule) that limits which requests go to the remote.
+Nexus refuses a rule that does not exist: the nexus_routing_rule named here is applied first.
+
+Default value: `undef`
+
+### <a name="nexus--resource--repository--composer--proxy"></a>`nexus::resource::repository::composer::proxy`
+
+Resource to manage composer proxy repository
+
+#### Examples
+
+##### Proxy Packagist
+
+```puppet
+nexus::resource::repository::composer::proxy { 'composer-packagist.org':
+   proxy_remote_url => 'https://repo.packagist.org',
+}
+```
+
+#### Parameters
+
+The following parameters are available in the `nexus::resource::repository::composer::proxy` defined type:
+
+* [`proxy_remote_url`](#-nexus--resource--repository--composer--proxy--proxy_remote_url)
+* [`ensure`](#-nexus--resource--repository--composer--proxy--ensure)
+* [`http_client_blocked`](#-nexus--resource--repository--composer--proxy--http_client_blocked)
+* [`http_client_auto_block`](#-nexus--resource--repository--composer--proxy--http_client_auto_block)
+* [`authentication`](#-nexus--resource--repository--composer--proxy--authentication)
+* [`negative_cache_enabled`](#-nexus--resource--repository--composer--proxy--negative_cache_enabled)
+* [`negative_cache_time_to_live`](#-nexus--resource--repository--composer--proxy--negative_cache_time_to_live)
+* [`online`](#-nexus--resource--repository--composer--proxy--online)
+* [`proxy_content_max_age`](#-nexus--resource--repository--composer--proxy--proxy_content_max_age)
+* [`proxy_metadata_max_age`](#-nexus--resource--repository--composer--proxy--proxy_metadata_max_age)
+* [`storage_blob_store_name`](#-nexus--resource--repository--composer--proxy--storage_blob_store_name)
+* [`storage_strict_content_type_validation`](#-nexus--resource--repository--composer--proxy--storage_strict_content_type_validation)
+* [`cleanup_policy_names`](#-nexus--resource--repository--composer--proxy--cleanup_policy_names)
+* [`routing_rule`](#-nexus--resource--repository--composer--proxy--routing_rule)
+
+##### <a name="-nexus--resource--repository--composer--proxy--proxy_remote_url"></a>`proxy_remote_url`
+
+Data type: `Stdlib::HTTPUrl`
+
+Composer repository url like https://repo.packagist.org.
+
+##### <a name="-nexus--resource--repository--composer--proxy--ensure"></a>`ensure`
+
+Data type: `Enum['present', 'absent']`
+
+Define if the resource should be created/present or deleted/absent.
+
+Default value: `'present'`
+
+##### <a name="-nexus--resource--repository--composer--proxy--http_client_blocked"></a>`http_client_blocked`
+
+Data type: `Boolean`
+
+Block outbound connections on the repository.
+
+Default value: `false`
+
+##### <a name="-nexus--resource--repository--composer--proxy--http_client_auto_block"></a>`http_client_auto_block`
+
+Data type: `Boolean`
+
+Auto-block outbound connections on the repository if remote peer is detected as unreachable/unresponsive.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--composer--proxy--authentication"></a>`authentication`
+
+Data type: `Optional[Variant[Nexus::Authentication, Sensitive[Nexus::Authentication]]]`
+
+Credentials for the remote repository, if it requires them.
+The password may be Sensitive: Nexus does not return it, so it is never compared nor shown, and a
+new one is sent with the next change of another setting. Give the whole hash as Sensitive to keep
+the password out of the catalog stored by PuppetDB too.
+
+Default value: `undef`
+
+##### <a name="-nexus--resource--repository--composer--proxy--negative_cache_enabled"></a>`negative_cache_enabled`
+
+Data type: `Boolean`
+
+Cache responses for content not present in the proxied repository.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--composer--proxy--negative_cache_time_to_live"></a>`negative_cache_time_to_live`
+
+Data type: `Integer`
+
+How long to cache the fact that a file was not found in the repository (in minutes).
+
+Default value: `1440`
+
+##### <a name="-nexus--resource--repository--composer--proxy--online"></a>`online`
+
+Data type: `Boolean`
+
+Enable this repository in nexus repository manager that it can be used.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--composer--proxy--proxy_content_max_age"></a>`proxy_content_max_age`
+
+Data type: `Integer`
+
+Max age of content (packages).
+
+Default value: `1440`
+
+##### <a name="-nexus--resource--repository--composer--proxy--proxy_metadata_max_age"></a>`proxy_metadata_max_age`
+
+Data type: `Integer`
+
+Max age of the repository metadata.
+
+Default value: `1440`
+
+##### <a name="-nexus--resource--repository--composer--proxy--storage_blob_store_name"></a>`storage_blob_store_name`
+
+Data type: `String[1]`
+
+The name of the blobstore inside of nexus repository manager to be used. We suggest to use a own blobstore for each
+defined repository.
+
+Default value: `$title`
+
+##### <a name="-nexus--resource--repository--composer--proxy--storage_strict_content_type_validation"></a>`storage_strict_content_type_validation`
+
+Data type: `Boolean`
+
+Validate that all content uploaded to this repository is of a MIME type appropriate for the repository format.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--composer--proxy--cleanup_policy_names"></a>`cleanup_policy_names`
+
+Data type: `Array[String[1]]`
+
+Apply a list of cleanup policies to the repository. Nexus refuses a policy that does not exist:
+the nexus_cleanup_policy resources named here are applied first (see nexus_repository).
+
+Default value: `[]`
+
+##### <a name="-nexus--resource--repository--composer--proxy--routing_rule"></a>`routing_rule`
+
+Data type: `Optional[String[1]]`
+
+The name of a routing rule (see nexus_routing_rule) that limits which requests go to the remote.
+Nexus refuses a rule that does not exist: the nexus_routing_rule named here is applied first.
+
+Default value: `undef`
 
 ### <a name="nexus--resource--repository--docker--group"></a>`nexus::resource::repository::docker::group`
 
@@ -758,7 +1379,7 @@ Resource to manage docker group repository
 ##### 
 
 ```puppet
-nexus::repository::docker::group { 'docker-group':
+nexus::resource::repository::docker::group { 'docker-group':
    group_member_names => [
       'docker-hosted',
       'docker-docker.io',
@@ -780,6 +1401,7 @@ The following parameters are available in the `nexus::resource::repository::dock
 * [`docker_http_port`](#-nexus--resource--repository--docker--group--docker_http_port)
 * [`docker_https_port`](#-nexus--resource--repository--docker--group--docker_https_port)
 * [`docker_subdomain`](#-nexus--resource--repository--docker--group--docker_subdomain)
+* [`docker_path_enabled`](#-nexus--resource--repository--docker--group--docker_path_enabled)
 
 ##### <a name="-nexus--resource--repository--docker--group--ensure"></a>`ensure`
 
@@ -862,6 +1484,16 @@ Use the following subdomain to make push and pull requests for this repository.
 
 Default value: `undef`
 
+##### <a name="-nexus--resource--repository--docker--group--docker_path_enabled"></a>`docker_path_enabled`
+
+Data type: `Optional[Boolean]`
+
+Allow clients to reach this repository through path based routing (/repository/<name>/).
+Nexus refuses it together with docker_http_port, docker_https_port or docker_subdomain.
+Not managed when undef.
+
+Default value: `undef`
+
 ### <a name="nexus--resource--repository--docker--hosted"></a>`nexus::resource::repository::docker::hosted`
 
 Resource to manage docker hosted repository
@@ -871,7 +1503,7 @@ Resource to manage docker hosted repository
 ##### 
 
 ```puppet
-nexus::repository::docker::hosted { 'docker-hosted':
+nexus::resource::repository::docker::hosted { 'docker-hosted':
 }
 ```
 
@@ -884,12 +1516,14 @@ The following parameters are available in the `nexus::resource::repository::dock
 * [`storage_blob_store_name`](#-nexus--resource--repository--docker--hosted--storage_blob_store_name)
 * [`storage_strict_content_type_validation`](#-nexus--resource--repository--docker--hosted--storage_strict_content_type_validation)
 * [`storage_write_policy`](#-nexus--resource--repository--docker--hosted--storage_write_policy)
+* [`storage_latest_policy`](#-nexus--resource--repository--docker--hosted--storage_latest_policy)
 * [`component_proprietary_components`](#-nexus--resource--repository--docker--hosted--component_proprietary_components)
 * [`docker_v1_enabled`](#-nexus--resource--repository--docker--hosted--docker_v1_enabled)
 * [`docker_force_basic_auth`](#-nexus--resource--repository--docker--hosted--docker_force_basic_auth)
 * [`docker_http_port`](#-nexus--resource--repository--docker--hosted--docker_http_port)
 * [`docker_https_port`](#-nexus--resource--repository--docker--hosted--docker_https_port)
 * [`docker_subdomain`](#-nexus--resource--repository--docker--hosted--docker_subdomain)
+* [`docker_path_enabled`](#-nexus--resource--repository--docker--hosted--docker_path_enabled)
 * [`cleanup_policy_names`](#-nexus--resource--repository--docker--hosted--cleanup_policy_names)
 
 ##### <a name="-nexus--resource--repository--docker--hosted--ensure"></a>`ensure`
@@ -932,6 +1566,15 @@ Data type: `Enum['ALLOW','ALLOW_ONCE','DENY']`
 Controls if deployments of and updates to artifacts are allowed.
 
 Default value: `'ALLOW_ONCE'`
+
+##### <a name="-nexus--resource--repository--docker--hosted--storage_latest_policy"></a>`storage_latest_policy`
+
+Data type: `Optional[Boolean]`
+
+Allow redeploying the 'latest' tag while the write policy applies to every other tag.
+Not managed when undef.
+
+Default value: `undef`
 
 ##### <a name="-nexus--resource--repository--docker--hosted--component_proprietary_components"></a>`component_proprietary_components`
 
@@ -981,11 +1624,22 @@ Use the following subdomain to make push and pull requests for this repository.
 
 Default value: `undef`
 
+##### <a name="-nexus--resource--repository--docker--hosted--docker_path_enabled"></a>`docker_path_enabled`
+
+Data type: `Optional[Boolean]`
+
+Allow clients to reach this repository through path based routing (/repository/<name>/).
+Nexus refuses it together with docker_http_port, docker_https_port or docker_subdomain.
+Not managed when undef.
+
+Default value: `undef`
+
 ##### <a name="-nexus--resource--repository--docker--hosted--cleanup_policy_names"></a>`cleanup_policy_names`
 
 Data type: `Array[String[1]]`
 
-Apply a list of cleanup policies to the repository. If a cleanup policy doesn't exist, nothing happens.
+Apply a list of cleanup policies to the repository. Nexus refuses a policy that does not exist:
+the nexus_cleanup_policy resources named here are applied first (see nexus_repository).
 
 Default value: `[]`
 
@@ -1025,11 +1679,13 @@ The following parameters are available in the `nexus::resource::repository::dock
 * [`docker_http_port`](#-nexus--resource--repository--docker--proxy--docker_http_port)
 * [`docker_https_port`](#-nexus--resource--repository--docker--proxy--docker_https_port)
 * [`docker_subdomain`](#-nexus--resource--repository--docker--proxy--docker_subdomain)
+* [`docker_path_enabled`](#-nexus--resource--repository--docker--proxy--docker_path_enabled)
 * [`docker_proxy_index_type`](#-nexus--resource--repository--docker--proxy--docker_proxy_index_type)
 * [`docker_proxy_index_url`](#-nexus--resource--repository--docker--proxy--docker_proxy_index_url)
 * [`docker_proxy_cache_foreign_layers`](#-nexus--resource--repository--docker--proxy--docker_proxy_cache_foreign_layers)
 * [`docker_proxy_foreign_layer_url_whitelist`](#-nexus--resource--repository--docker--proxy--docker_proxy_foreign_layer_url_whitelist)
 * [`cleanup_policy_names`](#-nexus--resource--repository--docker--proxy--cleanup_policy_names)
+* [`routing_rule`](#-nexus--resource--repository--docker--proxy--routing_rule)
 
 ##### <a name="-nexus--resource--repository--docker--proxy--proxy_remote_url"></a>`proxy_remote_url`
 
@@ -1063,19 +1719,11 @@ Default value: `false`
 
 ##### <a name="-nexus--resource--repository--docker--proxy--authentication"></a>`authentication`
 
-Data type:
+Data type: `Optional[Variant[Nexus::Authentication, Sensitive[Nexus::Authentication]]]`
 
-```puppet
-Optional[Struct[{
-        type => Enum['username', 'ntlm'],
-        username => String[1],
-        password => String[1],
-        Optional[ntlmHost] => Optional[String[1]],
-        Optional[ntlmDomain] => Optional[String[1]],
-  }]]
-```
-
-
+The password may be Sensitive: Nexus does not return it, so it is never compared nor shown, and a
+new one is sent with the next change of another setting. Give the whole hash as Sensitive to keep
+the password out of the catalog stored by PuppetDB too.
 
 Default value: `undef`
 
@@ -1184,6 +1832,16 @@ Use the following subdomain to make push and pull requests for this repository.
 
 Default value: `undef`
 
+##### <a name="-nexus--resource--repository--docker--proxy--docker_path_enabled"></a>`docker_path_enabled`
+
+Data type: `Optional[Boolean]`
+
+Allow clients to reach this repository through path based routing (/repository/<name>/).
+Nexus refuses it together with docker_http_port, docker_https_port or docker_subdomain.
+Not managed when undef.
+
+Default value: `undef`
+
 ##### <a name="-nexus--resource--repository--docker--proxy--docker_proxy_index_type"></a>`docker_proxy_index_type`
 
 Data type: `Enum['REGISTRY','HUB','CUSTOM']`
@@ -1220,9 +1878,168 @@ Default value: `[]`
 
 Data type: `Array[String[1]]`
 
-Apply a list of cleanup policies to the repository. If a cleanup policy doesn't exist, nothing happens.
+Apply a list of cleanup policies to the repository. Nexus refuses a policy that does not exist:
+the nexus_cleanup_policy resources named here are applied first (see nexus_repository).
 
 Default value: `[]`
+
+##### <a name="-nexus--resource--repository--docker--proxy--routing_rule"></a>`routing_rule`
+
+Data type: `Optional[String[1]]`
+
+The name of a routing rule (see nexus_routing_rule) that limits which requests go to the remote.
+Nexus refuses a rule that does not exist: the nexus_routing_rule named here is applied first.
+
+Default value: `undef`
+
+### <a name="nexus--resource--repository--go--proxy"></a>`nexus::resource::repository::go::proxy`
+
+Resource to manage go proxy repository
+
+#### Examples
+
+##### Proxy the public Go module proxy
+
+```puppet
+nexus::resource::repository::go::proxy { 'go-proxy.golang.org':
+   proxy_remote_url => 'https://proxy.golang.org',
+}
+```
+
+#### Parameters
+
+The following parameters are available in the `nexus::resource::repository::go::proxy` defined type:
+
+* [`proxy_remote_url`](#-nexus--resource--repository--go--proxy--proxy_remote_url)
+* [`ensure`](#-nexus--resource--repository--go--proxy--ensure)
+* [`http_client_blocked`](#-nexus--resource--repository--go--proxy--http_client_blocked)
+* [`http_client_auto_block`](#-nexus--resource--repository--go--proxy--http_client_auto_block)
+* [`authentication`](#-nexus--resource--repository--go--proxy--authentication)
+* [`negative_cache_enabled`](#-nexus--resource--repository--go--proxy--negative_cache_enabled)
+* [`negative_cache_time_to_live`](#-nexus--resource--repository--go--proxy--negative_cache_time_to_live)
+* [`online`](#-nexus--resource--repository--go--proxy--online)
+* [`proxy_content_max_age`](#-nexus--resource--repository--go--proxy--proxy_content_max_age)
+* [`proxy_metadata_max_age`](#-nexus--resource--repository--go--proxy--proxy_metadata_max_age)
+* [`storage_blob_store_name`](#-nexus--resource--repository--go--proxy--storage_blob_store_name)
+* [`storage_strict_content_type_validation`](#-nexus--resource--repository--go--proxy--storage_strict_content_type_validation)
+* [`cleanup_policy_names`](#-nexus--resource--repository--go--proxy--cleanup_policy_names)
+* [`routing_rule`](#-nexus--resource--repository--go--proxy--routing_rule)
+
+##### <a name="-nexus--resource--repository--go--proxy--proxy_remote_url"></a>`proxy_remote_url`
+
+Data type: `Stdlib::HTTPUrl`
+
+Go module proxy url like https://proxy.golang.org.
+
+##### <a name="-nexus--resource--repository--go--proxy--ensure"></a>`ensure`
+
+Data type: `Enum['present', 'absent']`
+
+Define if the resource should be created/present or deleted/absent.
+
+Default value: `'present'`
+
+##### <a name="-nexus--resource--repository--go--proxy--http_client_blocked"></a>`http_client_blocked`
+
+Data type: `Boolean`
+
+Block outbound connections on the repository.
+
+Default value: `false`
+
+##### <a name="-nexus--resource--repository--go--proxy--http_client_auto_block"></a>`http_client_auto_block`
+
+Data type: `Boolean`
+
+Auto-block outbound connections on the repository if remote peer is detected as unreachable/unresponsive.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--go--proxy--authentication"></a>`authentication`
+
+Data type: `Optional[Variant[Nexus::Authentication, Sensitive[Nexus::Authentication]]]`
+
+Credentials for the remote repository, if it requires them.
+The password may be Sensitive: Nexus does not return it, so it is never compared nor shown, and a
+new one is sent with the next change of another setting. Give the whole hash as Sensitive to keep
+the password out of the catalog stored by PuppetDB too.
+
+Default value: `undef`
+
+##### <a name="-nexus--resource--repository--go--proxy--negative_cache_enabled"></a>`negative_cache_enabled`
+
+Data type: `Boolean`
+
+Cache responses for content not present in the proxied repository.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--go--proxy--negative_cache_time_to_live"></a>`negative_cache_time_to_live`
+
+Data type: `Integer`
+
+How long to cache the fact that a file was not found in the repository (in minutes).
+
+Default value: `1440`
+
+##### <a name="-nexus--resource--repository--go--proxy--online"></a>`online`
+
+Data type: `Boolean`
+
+Enable this repository in nexus repository manager that it can be used.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--go--proxy--proxy_content_max_age"></a>`proxy_content_max_age`
+
+Data type: `Integer`
+
+Max age of content (modules).
+
+Default value: `1440`
+
+##### <a name="-nexus--resource--repository--go--proxy--proxy_metadata_max_age"></a>`proxy_metadata_max_age`
+
+Data type: `Integer`
+
+Max age of the repository metadata.
+
+Default value: `1440`
+
+##### <a name="-nexus--resource--repository--go--proxy--storage_blob_store_name"></a>`storage_blob_store_name`
+
+Data type: `String[1]`
+
+The name of the blobstore inside of nexus repository manager to be used. We suggest to use a own blobstore for each
+defined repository.
+
+Default value: `$title`
+
+##### <a name="-nexus--resource--repository--go--proxy--storage_strict_content_type_validation"></a>`storage_strict_content_type_validation`
+
+Data type: `Boolean`
+
+Validate that all content uploaded to this repository is of a MIME type appropriate for the repository format.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--go--proxy--cleanup_policy_names"></a>`cleanup_policy_names`
+
+Data type: `Array[String[1]]`
+
+Apply a list of cleanup policies to the repository. Nexus refuses a policy that does not exist:
+the nexus_cleanup_policy resources named here are applied first (see nexus_repository).
+
+Default value: `[]`
+
+##### <a name="-nexus--resource--repository--go--proxy--routing_rule"></a>`routing_rule`
+
+Data type: `Optional[String[1]]`
+
+The name of a routing rule (see nexus_routing_rule) that limits which requests go to the remote.
+Nexus refuses a rule that does not exist: the nexus_routing_rule named here is applied first.
+
+Default value: `undef`
 
 ### <a name="nexus--resource--repository--npm--group"></a>`nexus::resource::repository::npm::group`
 
@@ -1233,7 +2050,7 @@ Resource to manage npm group repository
 ##### 
 
 ```puppet
-nexus::repository::npm::group { 'npm-group':
+nexus::resource::repository::npm::group { 'npm-group':
    group_member_names => [
       'npm-hosted',
       'npm-npmjs.org',
@@ -1351,11 +2168,11 @@ Default value: `true`
 
 ##### <a name="-nexus--resource--repository--npm--hosted--storage_write_policy"></a>`storage_write_policy`
 
-Data type: `Enum['allow', 'allow_once', 'deny']`
+Data type: `Enum['allow', 'allow_once', 'deny', 'ALLOW', 'ALLOW_ONCE', 'DENY']`
 
 Controls if deployments of and updates to artifacts are allowed.
 
-Default value: `'allow_once'`
+Default value: `'ALLOW_ONCE'`
 
 ##### <a name="-nexus--resource--repository--npm--hosted--component_proprietary_components"></a>`component_proprietary_components`
 
@@ -1369,7 +2186,8 @@ Default value: `true`
 
 Data type: `Array[String[1]]`
 
-Apply a list of cleanup policies to the repository. If a cleanup policy doesn't exist, nothing happens.
+Apply a list of cleanup policies to the repository. Nexus refuses a policy that does not exist:
+the nexus_cleanup_policy resources named here are applied first (see nexus_repository).
 
 Default value: `[]`
 
@@ -1382,7 +2200,7 @@ Resource to manage npm proxy repository
 ##### 
 
 ```puppet
-nexus::repository::npm::proxy { 'npm-npmjs.org':
+nexus::resource::repository::npm::proxy { 'npm-npmjs.org':
    proxy_remote_url => 'https://registry.npmjs.org',
 }
 ```
@@ -1405,6 +2223,7 @@ The following parameters are available in the `nexus::resource::repository::npm:
 * [`storage_strict_content_type_validation`](#-nexus--resource--repository--npm--proxy--storage_strict_content_type_validation)
 * [`storage_write_policy`](#-nexus--resource--repository--npm--proxy--storage_write_policy)
 * [`cleanup_policy_names`](#-nexus--resource--repository--npm--proxy--cleanup_policy_names)
+* [`routing_rule`](#-nexus--resource--repository--npm--proxy--routing_rule)
 
 ##### <a name="-nexus--resource--repository--npm--proxy--proxy_remote_url"></a>`proxy_remote_url`
 
@@ -1513,9 +2332,19 @@ Default value: `'ALLOW'`
 
 Data type: `Array[String[1]]`
 
-Apply a list of cleanup policies to the repository. If a cleanup policy doesn't exist, nothing happens.
+Apply a list of cleanup policies to the repository. Nexus refuses a policy that does not exist:
+the nexus_cleanup_policy resources named here are applied first (see nexus_repository).
 
 Default value: `[]`
+
+##### <a name="-nexus--resource--repository--npm--proxy--routing_rule"></a>`routing_rule`
+
+Data type: `Optional[String[1]]`
+
+The name of a routing rule (see nexus_routing_rule) that limits which requests go to the remote.
+Nexus refuses a rule that does not exist: the nexus_routing_rule named here is applied first.
+
+Default value: `undef`
 
 ### <a name="nexus--resource--repository--pypi--proxy"></a>`nexus::resource::repository::pypi::proxy`
 
@@ -1549,6 +2378,7 @@ The following parameters are available in the `nexus::resource::repository::pypi
 * [`storage_write_policy`](#-nexus--resource--repository--pypi--proxy--storage_write_policy)
 * [`remove_quarantined`](#-nexus--resource--repository--pypi--proxy--remove_quarantined)
 * [`cleanup_policy_names`](#-nexus--resource--repository--pypi--proxy--cleanup_policy_names)
+* [`routing_rule`](#-nexus--resource--repository--pypi--proxy--routing_rule)
 
 ##### <a name="-nexus--resource--repository--pypi--proxy--proxy_remote_url"></a>`proxy_remote_url`
 
@@ -1657,9 +2487,93 @@ Default value: `false`
 
 Data type: `Array[String[1]]`
 
-Apply a list of cleanup policies to the repository. If a cleanup policy doesn't exist, nothing happens.
+Apply a list of cleanup policies to the repository. Nexus refuses a policy that does not exist:
+the nexus_cleanup_policy resources named here are applied first (see nexus_repository).
 
 Default value: `[]`
+
+##### <a name="-nexus--resource--repository--pypi--proxy--routing_rule"></a>`routing_rule`
+
+Data type: `Optional[String[1]]`
+
+The name of a routing rule (see nexus_routing_rule) that limits which requests go to the remote.
+Nexus refuses a rule that does not exist: the nexus_routing_rule named here is applied first.
+
+Default value: `undef`
+
+### <a name="nexus--resource--repository--raw--group"></a>`nexus::resource::repository::raw::group`
+
+A raw group serves the files of its member repositories under one url, like a hosted repository
+for files uploaded by hand and a proxy for files fetched from a remote.
+
+#### Examples
+
+##### Files uploaded by hand and release files fetched from GitHub under one url
+
+```puppet
+nexus::resource::repository::raw::group { 'files':
+  repositories => ['raw-hosted', 'github-releases'],
+}
+```
+
+#### Parameters
+
+The following parameters are available in the `nexus::resource::repository::raw::group` defined type:
+
+* [`repositories`](#-nexus--resource--repository--raw--group--repositories)
+* [`ensure`](#-nexus--resource--repository--raw--group--ensure)
+* [`online`](#-nexus--resource--repository--raw--group--online)
+* [`storage_blob_store_name`](#-nexus--resource--repository--raw--group--storage_blob_store_name)
+* [`storage_strict_content_type_validation`](#-nexus--resource--repository--raw--group--storage_strict_content_type_validation)
+* [`content_disposition`](#-nexus--resource--repository--raw--group--content_disposition)
+
+##### <a name="-nexus--resource--repository--raw--group--repositories"></a>`repositories`
+
+Data type: `Array[String[1], 1]`
+
+The member repositories, in the order Nexus looks for a file in them. Nexus refuses a member
+that does not exist: the members in the catalog are applied first.
+
+##### <a name="-nexus--resource--repository--raw--group--ensure"></a>`ensure`
+
+Data type: `Enum['present', 'absent']`
+
+Define if the resource should be created/present or deleted/absent.
+
+Default value: `'present'`
+
+##### <a name="-nexus--resource--repository--raw--group--online"></a>`online`
+
+Data type: `Boolean`
+
+Enable this repository in nexus repository manager that it can be used.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--raw--group--storage_blob_store_name"></a>`storage_blob_store_name`
+
+Data type: `String[1]`
+
+The name of the blobstore inside of nexus repository manager to be used. We suggest to use a own blobstore for each
+defined repository.
+
+Default value: `$title`
+
+##### <a name="-nexus--resource--repository--raw--group--storage_strict_content_type_validation"></a>`storage_strict_content_type_validation`
+
+Data type: `Boolean`
+
+Validate that all content uploaded to this repository is of a MIME type appropriate for the repository format.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--raw--group--content_disposition"></a>`content_disposition`
+
+Data type: `Enum['INLINE', 'ATTACHMENT']`
+
+Whether a browser shows a file (INLINE) or downloads it (ATTACHMENT).
+
+Default value: `'ATTACHMENT'`
 
 ### <a name="nexus--resource--repository--raw--hosted"></a>`nexus::resource::repository::raw::hosted`
 
@@ -1721,11 +2635,11 @@ Default value: `true`
 
 ##### <a name="-nexus--resource--repository--raw--hosted--storage_write_policy"></a>`storage_write_policy`
 
-Data type: `Enum['allow', 'allow_once', 'deny']`
+Data type: `Enum['allow', 'allow_once', 'deny', 'ALLOW', 'ALLOW_ONCE', 'DENY']`
 
 Controls if deployments of and updates to assets are allowed.
 
-Default value: `'allow_once'`
+Default value: `'ALLOW_ONCE'`
 
 ##### <a name="-nexus--resource--repository--raw--hosted--component_proprietary_components"></a>`component_proprietary_components`
 
@@ -1747,9 +2661,174 @@ Default value: `'ATTACHMENT'`
 
 Data type: `Array[String[1]]`
 
-Apply a list of cleanup policies to the repository. If a cleanup policy doesn't exist, nothing happens.
+Apply a list of cleanup policies to the repository. Nexus refuses a policy that does not exist:
+the nexus_cleanup_policy resources named here are applied first (see nexus_repository).
 
 Default value: `[]`
+
+### <a name="nexus--resource--repository--raw--proxy"></a>`nexus::resource::repository::raw::proxy`
+
+A raw proxy fetches a file from the remote on its first download and serves the cached copy after
+that: the release files of a project, for example, without uploading them to a hosted repository.
+
+#### Examples
+
+##### Release files of projects hosted on GitHub
+
+```puppet
+nexus::resource::repository::raw::proxy { 'github-releases':
+   proxy_remote_url      => 'https://github.com',
+   proxy_content_max_age => -1,
+}
+
+# https://nexus.example.com/repository/github-releases/<owner>/<project>/releases/download/<tag>/<file>
+```
+
+#### Parameters
+
+The following parameters are available in the `nexus::resource::repository::raw::proxy` defined type:
+
+* [`proxy_remote_url`](#-nexus--resource--repository--raw--proxy--proxy_remote_url)
+* [`ensure`](#-nexus--resource--repository--raw--proxy--ensure)
+* [`http_client_blocked`](#-nexus--resource--repository--raw--proxy--http_client_blocked)
+* [`http_client_auto_block`](#-nexus--resource--repository--raw--proxy--http_client_auto_block)
+* [`authentication`](#-nexus--resource--repository--raw--proxy--authentication)
+* [`negative_cache_enabled`](#-nexus--resource--repository--raw--proxy--negative_cache_enabled)
+* [`negative_cache_time_to_live`](#-nexus--resource--repository--raw--proxy--negative_cache_time_to_live)
+* [`online`](#-nexus--resource--repository--raw--proxy--online)
+* [`proxy_content_max_age`](#-nexus--resource--repository--raw--proxy--proxy_content_max_age)
+* [`proxy_metadata_max_age`](#-nexus--resource--repository--raw--proxy--proxy_metadata_max_age)
+* [`storage_blob_store_name`](#-nexus--resource--repository--raw--proxy--storage_blob_store_name)
+* [`storage_strict_content_type_validation`](#-nexus--resource--repository--raw--proxy--storage_strict_content_type_validation)
+* [`content_disposition`](#-nexus--resource--repository--raw--proxy--content_disposition)
+* [`cleanup_policy_names`](#-nexus--resource--repository--raw--proxy--cleanup_policy_names)
+* [`routing_rule`](#-nexus--resource--repository--raw--proxy--routing_rule)
+
+##### <a name="-nexus--resource--repository--raw--proxy--proxy_remote_url"></a>`proxy_remote_url`
+
+Data type: `Stdlib::HTTPUrl`
+
+The url of the remote, like https://github.com. A file is then downloaded at the same path
+below the url of the repository.
+
+##### <a name="-nexus--resource--repository--raw--proxy--ensure"></a>`ensure`
+
+Data type: `Enum['present', 'absent']`
+
+Define if the resource should be created/present or deleted/absent.
+
+Default value: `'present'`
+
+##### <a name="-nexus--resource--repository--raw--proxy--http_client_blocked"></a>`http_client_blocked`
+
+Data type: `Boolean`
+
+Block outbound connections on the repository.
+
+Default value: `false`
+
+##### <a name="-nexus--resource--repository--raw--proxy--http_client_auto_block"></a>`http_client_auto_block`
+
+Data type: `Boolean`
+
+Auto-block outbound connections on the repository if remote peer is detected as unreachable/unresponsive.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--raw--proxy--authentication"></a>`authentication`
+
+Data type: `Optional[Variant[Nexus::Authentication, Sensitive[Nexus::Authentication]]]`
+
+Credentials for the remote, if it requires them.
+The password may be Sensitive: Nexus does not return it, so it is never compared nor shown, and a
+new one is sent with the next change of another setting. Give the whole hash as Sensitive to keep
+the password out of the catalog stored by PuppetDB too.
+
+Default value: `undef`
+
+##### <a name="-nexus--resource--repository--raw--proxy--negative_cache_enabled"></a>`negative_cache_enabled`
+
+Data type: `Boolean`
+
+Cache responses for content not present in the proxied repository.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--raw--proxy--negative_cache_time_to_live"></a>`negative_cache_time_to_live`
+
+Data type: `Integer`
+
+How long to cache the fact that a file was not found in the repository (in minutes).
+
+Default value: `1440`
+
+##### <a name="-nexus--resource--repository--raw--proxy--online"></a>`online`
+
+Data type: `Boolean`
+
+Enable this repository in nexus repository manager that it can be used.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--raw--proxy--proxy_content_max_age"></a>`proxy_content_max_age`
+
+Data type: `Integer[-1]`
+
+How long to cache a file before checking the remote again (in minutes); -1 to never check again,
+for files that never change once published.
+
+Default value: `1440`
+
+##### <a name="-nexus--resource--repository--raw--proxy--proxy_metadata_max_age"></a>`proxy_metadata_max_age`
+
+Data type: `Integer[-1]`
+
+How long to cache the metadata before checking the remote again (in minutes).
+
+Default value: `1440`
+
+##### <a name="-nexus--resource--repository--raw--proxy--storage_blob_store_name"></a>`storage_blob_store_name`
+
+Data type: `String[1]`
+
+The name of the blobstore inside of nexus repository manager to be used. We suggest to use a own blobstore for each
+defined repository.
+
+Default value: `$title`
+
+##### <a name="-nexus--resource--repository--raw--proxy--storage_strict_content_type_validation"></a>`storage_strict_content_type_validation`
+
+Data type: `Boolean`
+
+Validate that all content uploaded to this repository is of a MIME type appropriate for the repository format.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--raw--proxy--content_disposition"></a>`content_disposition`
+
+Data type: `Enum['INLINE', 'ATTACHMENT']`
+
+Whether a browser shows a file (INLINE) or downloads it (ATTACHMENT).
+
+Default value: `'ATTACHMENT'`
+
+##### <a name="-nexus--resource--repository--raw--proxy--cleanup_policy_names"></a>`cleanup_policy_names`
+
+Data type: `Array[String[1]]`
+
+Apply a list of cleanup policies to the repository. Nexus refuses a policy that does not exist:
+the nexus_cleanup_policy resources named here are applied first (see nexus_repository).
+
+Default value: `[]`
+
+##### <a name="-nexus--resource--repository--raw--proxy--routing_rule"></a>`routing_rule`
+
+Data type: `Optional[String[1]]`
+
+The name of a routing rule (see nexus_routing_rule) that limits which requests go to the remote.
+Nexus refuses a rule that does not exist: the nexus_routing_rule named here is applied first.
+
+Default value: `undef`
 
 ### <a name="nexus--resource--repository--rubygems--proxy"></a>`nexus::resource::repository::rubygems::proxy`
 
@@ -1782,6 +2861,7 @@ The following parameters are available in the `nexus::resource::repository::ruby
 * [`storage_strict_content_type_validation`](#-nexus--resource--repository--rubygems--proxy--storage_strict_content_type_validation)
 * [`storage_write_policy`](#-nexus--resource--repository--rubygems--proxy--storage_write_policy)
 * [`cleanup_policy_names`](#-nexus--resource--repository--rubygems--proxy--cleanup_policy_names)
+* [`routing_rule`](#-nexus--resource--repository--rubygems--proxy--routing_rule)
 
 ##### <a name="-nexus--resource--repository--rubygems--proxy--proxy_remote_url"></a>`proxy_remote_url`
 
@@ -1882,9 +2962,19 @@ Default value: `'ALLOW'`
 
 Data type: `Array[String[1]]`
 
-Apply a list of cleanup policies to the repository. If a cleanup policy doesn't exist, nothing happens.
+Apply a list of cleanup policies to the repository. Nexus refuses a policy that does not exist:
+the nexus_cleanup_policy resources named here are applied first (see nexus_repository).
 
 Default value: `[]`
+
+##### <a name="-nexus--resource--repository--rubygems--proxy--routing_rule"></a>`routing_rule`
+
+Data type: `Optional[String[1]]`
+
+The name of a routing rule (see nexus_routing_rule) that limits which requests go to the remote.
+Nexus refuses a rule that does not exist: the nexus_routing_rule named here is applied first.
+
+Default value: `undef`
 
 ### <a name="nexus--resource--repository--yum--hosted"></a>`nexus::resource::repository::yum::hosted`
 
@@ -1983,7 +3073,8 @@ Default value: `'STRICT'`
 
 Data type: `Array[String[1]]`
 
-Apply a list of cleanup policies to the repository. If a cleanup policy doesn't exist, nothing happens.
+Apply a list of cleanup policies to the repository. Nexus refuses a policy that does not exist:
+the nexus_cleanup_policy resources named here are applied first (see nexus_repository).
 
 Default value: `[]`
 
@@ -2018,6 +3109,7 @@ The following parameters are available in the `nexus::resource::repository::yum:
 * [`storage_strict_content_type_validation`](#-nexus--resource--repository--yum--proxy--storage_strict_content_type_validation)
 * [`storage_write_policy`](#-nexus--resource--repository--yum--proxy--storage_write_policy)
 * [`cleanup_policy_names`](#-nexus--resource--repository--yum--proxy--cleanup_policy_names)
+* [`routing_rule`](#-nexus--resource--repository--yum--proxy--routing_rule)
 
 ##### <a name="-nexus--resource--repository--yum--proxy--proxy_remote_url"></a>`proxy_remote_url`
 
@@ -2118,9 +3210,19 @@ Default value: `'ALLOW'`
 
 Data type: `Array[String[1]]`
 
-Apply a list of cleanup policies to the repository. If a cleanup policy doesn't exist, nothing happens.
+Apply a list of cleanup policies to the repository. Nexus refuses a policy that does not exist:
+the nexus_cleanup_policy resources named here are applied first (see nexus_repository).
 
 Default value: `[]`
+
+##### <a name="-nexus--resource--repository--yum--proxy--routing_rule"></a>`routing_rule`
+
+Data type: `Optional[String[1]]`
+
+The name of a routing rule (see nexus_routing_rule) that limits which requests go to the remote.
+Nexus refuses a rule that does not exist: the nexus_routing_rule named here is applied first.
+
+Default value: `undef`
 
 ## Resource types
 
@@ -2129,6 +3231,9 @@ Default value: `[]`
 Raw provider to configure blobstore over the nexus repository manager rest api.
 
 Please use the defined types instead of this one directly.
+
+Nexus refuses to delete a blobstore a repository uses: a blobstore being removed is removed
+after the nexus_repository resources of the catalog.
 
 #### Properties
 
@@ -2147,6 +3252,12 @@ Data type: `Enum[present, absent]`
 Whether this resource should be present or absent on the target system.
 
 Default value: `present`
+
+##### `secrets`
+
+Data type: `Optional[Sensitive[Hash[String[1], Data]]]`
+
+Settings Nexus does not return, like the secret access key of an S3 bucket: merged into the attributes (nested hashes too) on every change, never compared nor shown.
 
 ##### `type`
 
@@ -2168,11 +3279,688 @@ Data type: `String`
 
 The name of the resource you want to manage.
 
+### <a name="nexus_capability"></a>`nexus_capability`
+
+A capability is a piece of configuration identified by its type, like baseurl (the url Nexus
+uses for the links it makes). The title is the type: this resource is for the types that have
+one capability (Nexus refuses a second base url). GET /service/rest/v1/capabilities/types lists
+the types and their properties. The webhooks of a repository, of which there may be many, are
+managed by nexus_repository_webhook and are left out here.
+
+The properties are the whole set: one left out of the manifest is removed. A password property
+(like the secret of the global webhook, webhook.global) goes in secrets: Nexus returns it masked, so it is never compared
+nor shown, and a new one is sent with the next change of another setting; one Nexus holds but
+neither the properties nor the secrets give is kept. Nexus adds the
+capabilities it needs itself (node identity, scheduler...): leave those alone.
+
+#### Examples
+
+##### The url of Nexus behind a reverse proxy
+
+```puppet
+nexus_capability { 'baseurl':
+  properties => { 'url' => 'https://nexus.example.com' },
+}
+```
+
+#### Properties
+
+The following properties are available in the `nexus_capability` type.
+
+##### `enabled`
+
+Data type: `Boolean`
+
+Whether the capability is enabled.
+
+Default value: `true`
+
+##### `ensure`
+
+Data type: `Enum[present, absent]`
+
+Whether this capability should be present or absent.
+
+Default value: `present`
+
+##### `notes`
+
+Data type: `Optional[String[1]]`
+
+Notes about the capability.
+
+##### `properties`
+
+Data type: `Hash[String[1], Scalar]`
+
+The properties of the capability. Nexus keeps every value as a string.
+
+Default value: `{}`
+
+##### `secrets`
+
+Data type: `Optional[Sensitive[Hash[String[1], Scalar]]]`
+
+The password properties, which Nexus returns masked: sent with the properties on every change, never compared nor shown.
+
+#### Parameters
+
+The following parameters are available in the `nexus_capability` type.
+
+* [`name`](#-nexus_capability--name)
+
+##### <a name="-nexus_capability--name"></a>`name`
+
+namevar
+
+Data type: `String[1]`
+
+The type of the capability, like baseurl.
+
+### <a name="nexus_cleanup_policy"></a>`nexus_cleanup_policy`
+
+A cleanup policy selects the components to delete in the repositories it is applied to
+(see the cleanup_policy_names parameter of the repository defined types). Every criterion
+set must match for a component to be deleted; a criterion left out is removed from the policy.
+Which criteria a format supports depends on the Nexus version: Nexus refuses the others.
+
+The space is freed by the "Admin - Compact blob store" task (see nexus_task).
+
+#### Examples
+
+##### Delete proxied content stored 30 days ago or more and not downloaded for 60 days
+
+```puppet
+nexus_cleanup_policy { 'proxy-unused':
+  format            => '*',
+  last_blob_updated => 30,
+  last_downloaded   => 60,
+}
+```
+
+#### Properties
+
+The following properties are available in the `nexus_cleanup_policy` type.
+
+##### `asset_regex`
+
+Data type: `Optional[String[1]]`
+
+Components with at least one asset whose name matches this regular expression.
+
+##### `ensure`
+
+Data type: `Enum[present, absent]`
+
+Whether this cleanup policy should be present or absent.
+
+Default value: `present`
+
+##### `format`
+
+Data type: `String[1]`
+
+The repository format this policy applies to, like docker or npm; * for all formats.
+
+##### `last_blob_updated`
+
+Data type: `Optional[Integer[1]]`
+
+Component age: components published more than this number of days ago.
+
+##### `last_downloaded`
+
+Data type: `Optional[Integer[1]]`
+
+Component usage: components not downloaded during this number of days.
+
+##### `notes`
+
+Data type: `Optional[String[1]]`
+
+A description of the policy.
+
+##### `release_type`
+
+Data type: `Optional[Enum['RELEASES', 'PRERELEASES']]`
+
+Only release or only pre-release components (formats that tell them apart).
+
+##### `retain`
+
+Data type: `Optional[Integer[1]]`
+
+Keep this number of the most recent versions of each component (formats that support it).
+
+##### `sort_by`
+
+Data type: `Optional[Enum[version, date]]`
+
+How the versions kept by retain are ordered.
+
+#### Parameters
+
+The following parameters are available in the `nexus_cleanup_policy` type.
+
+* [`name`](#-nexus_cleanup_policy--name)
+
+##### <a name="-nexus_cleanup_policy--name"></a>`name`
+
+namevar
+
+Data type: `String[1]`
+
+The name of the cleanup policy. Nexus refuses a second policy whose name differs only in case: write it as Nexus has it.
+
+### <a name="nexus_content_selector"></a>`nexus_content_selector`
+
+A content selector picks content by an expression in CSEL, the content selector expression language,
+on the format and the path of an asset. A privilege of type repository-content-selector (see
+nexus_privilege) then grants access to the content it picks only, in one repository or in all of them.
+
+Nexus refuses to delete a selector a privilege still uses: a selector being removed is removed
+after the nexus_privilege resources of the catalog, so a privilege removed or moved to another
+selector in the same run no longer uses it.
+
+#### Examples
+
+##### The images of one team in the docker repositories
+
+```puppet
+nexus_content_selector { 'team-images':
+  description => 'The images under team/',
+  expression  => 'format == "docker" and path =^ "/v2/team/"',
+}
+```
+
+#### Properties
+
+The following properties are available in the `nexus_content_selector` type.
+
+##### `description`
+
+Data type: `Optional[String[1]]`
+
+A description of the content selector.
+
+##### `ensure`
+
+Data type: `Enum[present, absent]`
+
+Whether this content selector should be present or absent.
+
+Default value: `present`
+
+##### `expression`
+
+Data type: `String[1]`
+
+The CSEL expression, like format == "raw" and path =^ "/team/". Nexus refuses an invalid one.
+
+#### Parameters
+
+The following parameters are available in the `nexus_content_selector` type.
+
+* [`name`](#-nexus_content_selector--name)
+
+##### <a name="-nexus_content_selector--name"></a>`name`
+
+namevar
+
+Data type: `Pattern[/\A[a-zA-Z0-9\-][a-zA-Z0-9_\-.]*\z/]`
+_*this data type contains a regex that may not be accurately reflected in generated documentation_
+
+The name of the content selector. Nexus cannot rename one.
+
+### <a name="nexus_eula"></a>`nexus_eula`
+
+The community edition answers every download and upload with 403 until its end user license
+agreement (https://links.sonatype.com/products/nxrm/ce-eula) is accepted, in the web interface
+or through the rest api. accepted => true accepts it on your behalf: set it only if you agree
+to that agreement. A Nexus without the agreement to accept (the pro edition, or a version
+older than the agreement) has nothing to change.
+
+Please use the class nexus::config::eula instead of this type directly.
+
+#### Examples
+
+##### 
+
+```puppet
+nexus_eula { 'community':
+  accepted => true,
+}
+```
+
+#### Properties
+
+The following properties are available in the `nexus_eula` type.
+
+##### `accepted`
+
+Data type: `Boolean`
+
+Whether the agreement is accepted: true only, as Puppet does not decline it (false fails the resource).
+
+##### `ensure`
+
+Data type: `Enum[present, absent]`
+
+The agreement cannot be removed: absent changes nothing.
+
+Default value: `present`
+
+#### Parameters
+
+The following parameters are available in the `nexus_eula` type.
+
+* [`name`](#-nexus_eula--name)
+
+##### <a name="-nexus_eula--name"></a>`name`
+
+namevar
+
+Data type: `String[1]`
+
+A name for the agreement, like community: there is one.
+
+### <a name="nexus_ldap_server"></a>`nexus_ldap_server`
+
+Users of the directory can then log in once LdapRealm is active (see nexus::config::realms);
+with ldap_groups_as_roles, the members of an LDAP group get the nexus_role whose id is the group name.
+A connection over ldaps with use_trust_store needs the server's certificate authority in the
+Nexus truststore (see nexus_truststore_certificate).
+
+The bind password is sent with every change but never compared: Nexus does not return it.
+
+#### Examples
+
+##### Users and their groups (memberOf), bound with a service account over ldaps
+
+```puppet
+nexus_ldap_server { 'directory':
+  protocol                 => 'ldaps',
+  use_trust_store          => true,
+  host                     => 'ldap.example.com',
+  port                     => 636,
+  search_base              => 'dc=example,dc=com',
+  auth_scheme              => 'SIMPLE',
+  auth_username            => 'uid=nexus,ou=people,dc=example,dc=com',
+  auth_password            => Sensitive('secret'),
+  user_base_dn             => 'ou=people',
+  user_object_class        => 'person',
+  ldap_groups_as_roles     => true,
+  group_type               => 'dynamic',
+  user_member_of_attribute => 'memberOf',
+}
+```
+
+#### Properties
+
+The following properties are available in the `nexus_ldap_server` type.
+
+##### `auth_password`
+
+Data type: `Optional[Variant[String[1], Sensitive[String[1]]]]`
+
+The bind password, required by Nexus for every scheme but NONE. Nexus does not return it: it is never compared, and a new one is sent with the next other change.
+
+##### `auth_realm`
+
+Data type: `Optional[String[1]]`
+
+The SASL realm (DIGEST_MD5 and CRAM_MD5).
+
+##### `auth_scheme`
+
+Data type: `Enum['NONE', 'SIMPLE', 'DIGEST_MD5', 'CRAM_MD5']`
+
+How Nexus binds to the server: NONE for an anonymous bind.
+
+Default value: `NONE`
+
+##### `auth_username`
+
+Data type: `Optional[String[1]]`
+
+The DN or user name Nexus binds with.
+
+##### `connection_retry_delay_seconds`
+
+Data type: `Integer[0]`
+
+How long to wait before retrying after a failure.
+
+Default value: `300`
+
+##### `connection_timeout_seconds`
+
+Data type: `Integer[1, 3600]`
+
+How long to wait for the server.
+
+Default value: `30`
+
+##### `ensure`
+
+Data type: `Enum[present, absent]`
+
+Whether this LDAP server should be present or absent.
+
+Default value: `present`
+
+##### `group_base_dn`
+
+Data type: `Optional[String[1]]`
+
+Where the groups are, relative to search_base (static groups).
+
+##### `group_id_attribute`
+
+Data type: `Optional[String[1]]`
+
+The attribute holding the group id (static groups).
+
+##### `group_member_attribute`
+
+Data type: `Optional[String[1]]`
+
+The attribute of a group listing its members (static groups).
+
+##### `group_member_format`
+
+Data type: `Optional[String[1]]`
+
+How a member is written in group_member_attribute, like ${dn} or ${username} (static groups).
+
+##### `group_object_class`
+
+Data type: `Optional[String[1]]`
+
+The object class of the groups (static groups).
+
+##### `group_subtree`
+
+Data type: `Boolean`
+
+Look for groups in the subtrees of group_base_dn too (static groups).
+
+##### `group_type`
+
+Data type: `Optional[Enum[static, dynamic]]`
+
+static: groups list their members; dynamic: users list their groups (user_member_of_attribute).
+
+##### `host`
+
+Data type: `String[1]`
+
+The host name of the LDAP server.
+
+##### `ldap_groups_as_roles`
+
+Data type: `Boolean`
+
+Map the LDAP groups of a user to Nexus roles.
+
+##### `max_incidents_count`
+
+Data type: `Integer[0]`
+
+How many failed connections in a row are tolerated.
+
+Default value: `3`
+
+##### `port`
+
+Data type: `Integer[1, 65535]`
+
+The port of the LDAP server.
+
+##### `protocol`
+
+Data type: `Enum[ldap, ldaps]`
+
+The protocol of the connection.
+
+Default value: `ldaps`
+
+##### `search_base`
+
+Data type: `String[1]`
+
+The base DN of the directory, like dc=example,dc=com.
+
+##### `use_trust_store`
+
+Data type: `Boolean`
+
+Check the server certificate against the Nexus truststore rather than the Java default one.
+
+##### `user_base_dn`
+
+Data type: `Optional[String[1]]`
+
+Where the users are, relative to search_base, like ou=people.
+
+##### `user_email_address_attribute`
+
+Data type: `String[1]`
+
+The attribute holding the email address.
+
+Default value: `mail`
+
+##### `user_id_attribute`
+
+Data type: `String[1]`
+
+The attribute holding the user id (the login).
+
+Default value: `uid`
+
+##### `user_ldap_filter`
+
+Data type: `Optional[String[1]]`
+
+An LDAP filter users must also match, like (memberOf=cn=nexus,ou=groups,dc=example,dc=com).
+
+##### `user_member_of_attribute`
+
+Data type: `Optional[String[1]]`
+
+The attribute of a user listing its groups, like memberOf (dynamic groups).
+
+##### `user_object_class`
+
+Data type: `String[1]`
+
+The object class of the users.
+
+Default value: `inetOrgPerson`
+
+##### `user_password_attribute`
+
+Data type: `Optional[String[1]]`
+
+The attribute holding the password; when unset, Nexus checks passwords with a bind as the user.
+
+##### `user_real_name_attribute`
+
+Data type: `String[1]`
+
+The attribute holding the full name.
+
+Default value: `cn`
+
+##### `user_subtree`
+
+Data type: `Boolean`
+
+Look for users in the subtrees of user_base_dn too.
+
+#### Parameters
+
+The following parameters are available in the `nexus_ldap_server` type.
+
+* [`name`](#-nexus_ldap_server--name)
+
+##### <a name="-nexus_ldap_server--name"></a>`name`
+
+namevar
+
+Data type: `String[1]`
+
+The name of the LDAP server connection.
+
+### <a name="nexus_privilege"></a>`nexus_privilege`
+
+A role (see nexus_role) combines privileges. Next to the built-in ones, a custom privilege can
+grant some actions only: on one repository (repository-view, repository-admin), on the content
+a selector picks in a repository (repository-content-selector, see nexus_content_selector), on
+a part of Nexus like the metrics (application), on a script (script), or on a permission
+string (wildcard).
+
+Each type takes its own attributes:
+
+| type                        | attributes                                            |
+| --------------------------- | ----------------------------------------------------- |
+| application                 | actions, domain                                       |
+| repository-admin            | actions, format, repository                           |
+| repository-content-selector | actions, format, repository, content_selector         |
+| repository-view             | actions, format, repository                           |
+| script                      | actions, script_name                                  |
+| wildcard                    | pattern                                               |
+
+Nexus refuses a repository or a content selector that does not exist, and a format other than
+the repository's: a privilege is applied after the nexus_repository and the nexus_content_selector
+it names. A role naming a privilege is applied after it. The built-in privileges (nx-...) are read-only.
+
+A privilege cannot change its type in Nexus: a new type deletes the privilege and creates it again,
+which takes it out of the roles that have it. A nexus_role of the catalog that names it gets it back
+in the same run.
+
+#### Examples
+
+##### Read the metrics only (for a monitoring system scraping Nexus)
+
+```puppet
+nexus_privilege { 'metrics-read':
+  type        => 'application',
+  description => 'Read the metrics',
+  domain      => 'metrics',
+  actions     => ['read'],
+}
+```
+
+##### Push the images of one team to one docker repository
+
+```puppet
+nexus_content_selector { 'team-images':
+  expression => 'format == "docker" and path =^ "/v2/team/"',
+}
+
+nexus_privilege { 'team-images-push':
+  type             => 'repository-content-selector',
+  format           => 'docker',
+  repository       => 'docker-hosted',
+  content_selector => 'team-images',
+  actions          => ['browse', 'read', 'edit', 'add'],
+}
+```
+
+#### Properties
+
+The following properties are available in the `nexus_privilege` type.
+
+##### `actions`
+
+Data type: `Optional[Array[Enum['browse', 'read', 'edit', 'add', 'delete', 'run', 'start', 'stop', 'associate', 'disassociate', 'all'], 1]]`
+
+The actions granted, in any order: browse, read, edit, add and delete (BREAD), all, and for some domains run, start, stop, associate or disassociate. Every type but wildcard.
+
+##### `content_selector`
+
+Data type: `Optional[String[1]]`
+
+The name of the content selector. Type repository-content-selector.
+
+##### `description`
+
+Data type: `Optional[String[1]]`
+
+A description of the privilege.
+
+##### `domain`
+
+Data type: `Optional[String[1]]`
+
+The part of Nexus, like metrics, blobstores or users, or '*' for all of them. Type application.
+
+##### `ensure`
+
+Data type: `Enum[present, absent]`
+
+Whether this privilege should be present or absent.
+
+Default value: `present`
+
+##### `format`
+
+Data type: `Optional[String[1]]`
+
+The repository format, like docker or raw, or '*' for all formats. Repository types.
+
+##### `pattern`
+
+Data type: `Optional[String[1]]`
+
+The permission string, colon separated, like nexus:metrics:read. Type wildcard.
+
+##### `repository`
+
+Data type: `Optional[String[1]]`
+
+The name of the repository, or '*' for all repositories of the format. Repository types.
+
+##### `script_name`
+
+Data type: `Optional[String[1]]`
+
+The name of the script. Type script.
+
+##### `type`
+
+Data type: `Enum['application', 'repository-admin', 'repository-content-selector', 'repository-view', 'script', 'wildcard']`
+
+The type of the privilege, which sets the attributes it takes.
+
+#### Parameters
+
+The following parameters are available in the `nexus_privilege` type.
+
+* [`name`](#-nexus_privilege--name)
+
+##### <a name="-nexus_privilege--name"></a>`name`
+
+namevar
+
+Data type: `Pattern[/\A[a-zA-Z0-9\-][a-zA-Z0-9_\-.]*\z/]`
+_*this data type contains a regex that may not be accurately reflected in generated documentation_
+
+The name of the privilege, which roles use. Nexus cannot rename one.
+
 ### <a name="nexus_repository"></a>`nexus_repository`
 
-Raw provider to configure repository over the nexus repository manager rest api.
-
 Please use the defined types instead of this one directly.
+
+Only the attributes set in the manifest are compared with the repository's configuration:
+fields the rest api returns without being set (newer Nexus versions add some) do not
+report a change.
+
+Nexus refuses a repository naming a blobstore, a routing rule, a cleanup policy or a group
+member that does not exist: a repository is applied after the nexus_blobstore, the
+nexus_routing_rule, the nexus_cleanup_policy and the member nexus_repository resources it names.
 
 #### Properties
 
@@ -2198,6 +3986,12 @@ Data type: `String`
 
 The format of the resource you want to manage
 
+##### `secrets`
+
+Data type: `Optional[Sensitive[Hash[String[1], Data]]]`
+
+Settings Nexus does not return, like the password of the remote: merged into the attributes (nested hashes too) on every change, never compared nor shown.
+
 ##### `type`
 
 Data type: `Enum[group, hosted, proxy]`
@@ -2218,17 +4012,106 @@ Data type: `String`
 
 The name of the resource you want to manage.
 
+### <a name="nexus_repository_webhook"></a>`nexus_repository_webhook`
+
+Nexus sends an HTTP POST with a JSON body to the url on the events of the repository: component
+(a component created, updated or deleted, like an image pushed to a docker repository) and asset
+(a file of a component). With a secret, the body is signed with HMAC-SHA1 in the
+X-Nexus-Webhook-Signature header.
+
+Nexus gives a webhook no name: the title is kept in its notes, which find it again. A webhook
+without notes, made in the web interface, is left alone. Newer Nexus versions refuse a url on a
+private address unless it is allowed in nexus::config::ssrf_protection. A webhook is applied
+after the nexus_repository it names.
+
+The secret is sent with every change but never compared nor shown: Nexus returns it masked, and
+keeps the one it has when the manifest gives none.
+
+#### Examples
+
+##### Know when an image is pushed to a docker repository
+
+```puppet
+nexus_repository_webhook { 'docker-hosted images':
+  repository => 'docker-hosted',
+  events     => ['component'],
+  url        => 'https://hooks.example.com/nexus',
+  secret     => Sensitive('hmac-key'),
+}
+```
+
+#### Properties
+
+The following properties are available in the `nexus_repository_webhook` type.
+
+##### `enabled`
+
+Data type: `Boolean`
+
+Whether the webhook is enabled.
+
+Default value: `true`
+
+##### `ensure`
+
+Data type: `Enum[present, absent]`
+
+Whether this webhook should be present or absent.
+
+Default value: `present`
+
+##### `events`
+
+Data type: `Array[Enum['component', 'asset'], 1]`
+
+The events sent, in any order: component, asset.
+
+##### `repository`
+
+Data type: `String[1]`
+
+The name of the repository whose events are sent.
+
+##### `secret`
+
+Data type: `Optional[Variant[String[1], Sensitive[String[1]]]]`
+
+The key of the HMAC signature of the body. Never compared nor shown.
+
+##### `url`
+
+Data type: `Pattern[/\A[hH][tT][tT][pP][sS]?:\/\/\S+\z/]`
+_*this data type contains a regex that may not be accurately reflected in generated documentation_
+
+Where Nexus sends the POST requests.
+
+#### Parameters
+
+The following parameters are available in the `nexus_repository_webhook` type.
+
+* [`name`](#-nexus_repository_webhook--name)
+
+##### <a name="-nexus_repository_webhook--name"></a>`name`
+
+namevar
+
+Data type: `String[1]`
+
+The name of the webhook, kept in its notes.
+
 ### <a name="nexus_role"></a>`nexus_role`
 
 ```puppet
-nexus_role { 'rolename':
+nexus_role { 'reader':
   ensure      => 'present',
-  id          => 'reader',
   description => 'read access to raw repository',
   privileges  => ['nx-repository-view-raw-*-read'],
-  roles       => '',
+  roles       => [],
 }
 ```
+
+The privileges and the roles are compared in any order. The nexus_privilege and nexus_role
+resources a role names are applied before it.
 
 #### Properties
 
@@ -2252,7 +4135,7 @@ Default value: `present`
 
 Data type: `Optional[String]`
 
-The name of the role which will be the same like id.
+Puppet takes name as the id: leave it out, or set it to the id (another value changes the id).
 
 ##### `privileges`
 
@@ -2292,6 +4175,141 @@ Data type: `String`
 
 The id of the role
 
+### <a name="nexus_routing_rule"></a>`nexus_routing_rule`
+
+A routing rule decides which requests a proxy repository passes to its remote: with mode allow,
+only the paths a matcher matches; with mode block, every path but those. A proxy repository
+names its rule in the routing_rule parameter of its defined type.
+
+Nexus refuses a repository naming a rule that does not exist, and the deletion of a rule a
+repository still uses: a repository is applied after the rule it names, and a rule being
+removed is removed after the nexus_repository resources of the catalog.
+
+#### Examples
+
+##### Fetch the release files of two projects only
+
+```puppet
+nexus_routing_rule { 'github-releases':
+  description => 'The projects whose release files are proxied',
+  mode        => 'allow',
+  matchers    => ['^/prometheus/node_exporter/releases/download/.*', '^/grafana/loki/releases/download/.*'],
+}
+```
+
+#### Properties
+
+The following properties are available in the `nexus_routing_rule` type.
+
+##### `description`
+
+Data type: `Optional[String[1]]`
+
+A description of the routing rule.
+
+##### `ensure`
+
+Data type: `Enum[present, absent]`
+
+Whether this routing rule should be present or absent.
+
+Default value: `present`
+
+##### `matchers`
+
+Data type: `Array[String[1], 1]`
+
+Regular expressions on the path of a request, like ^/project/.*. Nexus refuses an invalid one.
+
+##### `mode`
+
+Data type: `Enum[allow, block]`
+
+allow: only the requests whose path a matcher matches go to the remote; block: those do not.
+
+#### Parameters
+
+The following parameters are available in the `nexus_routing_rule` type.
+
+* [`name`](#-nexus_routing_rule--name)
+
+##### <a name="-nexus_routing_rule--name"></a>`name`
+
+namevar
+
+Data type: `Pattern[/\A[a-zA-Z0-9\-][a-zA-Z0-9_\-.]*\z/]`
+_*this data type contains a regex that may not be accurately reflected in generated documentation_
+
+The name of the routing rule.
+
+### <a name="nexus_secrets_key"></a>`nexus_secrets_key`
+
+Nexus encrypts the secrets it stores with the key the nexus.secrets.file property names (see the
+class nexus::config::secrets, which manages the key file and this resource). The secrets stored
+before stay encrypted with the key they were stored with, until Nexus is asked to encrypt them
+again. Nexus does not say which key its secrets use: the key this resource re-encrypted with is
+recorded in Puppet's state directory (vardir) on the agent, and the re-encryption is asked once
+per key (again only if that record is lost, which does no harm).
+
+Nexus must know the key (it reads the key file when it starts): while it does not, the resource
+asks again for up to timeout seconds. As a change of the key file restarts Nexus, also when the
+id stays, the resource first waits (up to 300 seconds, reading only) for Nexus to answer.
+
+The record holds a digest of the key too. Another value under the same id makes the secrets
+stored with the first one unreadable: the resource then fails, but only once Nexus has the new
+key file, so this is reported, not prevented. Never change the value of a key id; give a new key
+a new id (see nexus::config::secrets).
+
+#### Examples
+
+##### 
+
+```puppet
+nexus_secrets_key { 'key-2026': }
+```
+
+#### Properties
+
+The following properties are available in the `nexus_secrets_key` type.
+
+##### `ensure`
+
+Data type: `Enum[present, absent]`
+
+present: the secrets are encrypted again with the key. absent forgets the record only.
+
+Default value: `present`
+
+##### `key_digest`
+
+Data type: `Optional[Variant[String[1], Sensitive[String[1]]]]`
+
+The SHA-256 digest of the key (see the function nexus::digest), as Sensitive. Never shown; the record is readable by its owner only.
+
+#### Parameters
+
+The following parameters are available in the `nexus_secrets_key` type.
+
+* [`name`](#-nexus_secrets_key--name)
+* [`timeout`](#-nexus_secrets_key--timeout)
+
+##### <a name="-nexus_secrets_key--name"></a>`name`
+
+namevar
+
+Data type: `Pattern[/\A[A-Za-z0-9._-]+\z/]`
+_*this data type contains a regex that may not be accurately reflected in generated documentation_
+
+The id of the key, as in the key file.
+
+##### <a name="-nexus_secrets_key--timeout"></a>`timeout`
+
+Data type: `Integer[0, 3600]`
+
+How long to keep asking while Nexus does not know the key yet, in seconds.
+
+Default value: `300`
+
 ### <a name="nexus_setting"></a>`nexus_setting`
 
 Raw provider to set settings over the nexus repository manager rest api.
@@ -2304,9 +4322,9 @@ The following properties are available in the `nexus_setting` type.
 
 ##### `attributes`
 
-Data type: `Hash`
+Data type: `Variant[Hash, Array]`
 
-The config settings returned from the given api endpoint.
+The config settings returned from the given api endpoint (a list for some, like the active realms).
 
 ##### `ensure`
 
@@ -2316,11 +4334,18 @@ Whether this resource should be present or absent on the target system.
 
 Default value: `present`
 
+##### `secrets`
+
+Data type: `Optional[Sensitive[Hash[String[1], Data]]]`
+
+Settings Nexus does not return, like a password: merged into the attributes (nested hashes too) on every change, never compared nor shown.
+
 #### Parameters
 
 The following parameters are available in the `nexus_setting` type.
 
 * [`name`](#-nexus_setting--name)
+* [`unordered`](#-nexus_setting--unordered)
 
 ##### <a name="-nexus_setting--name"></a>`name`
 
@@ -2329,6 +4354,235 @@ namevar
 Data type: `String`
 
 The api endpoint of simple nexus config settings.
+
+##### <a name="-nexus_setting--unordered"></a>`unordered`
+
+Data type: `Array[String[1]]`
+
+The attributes whose list Nexus returns in an order of its own: compared in any order.
+
+Default value: `[]`
+
+### <a name="nexus_task"></a>`nexus_task`
+
+Requires a Nexus version whose rest api can create tasks (POST v1/tasks); the task types and
+the properties each one takes are listed by the v1/tasks/templates endpoint. Nexus refuses a
+missing required property and an unknown one.
+
+Tasks run either manually or on a cron schedule (Quartz syntax, seconds first, in the time
+zone of the Nexus server): a cron expression covers the daily, weekly and monthly schedules.
+
+#### Examples
+
+##### Compact a blob store every night
+
+```puppet
+nexus_task { 'Compact docker-proxy':
+  type            => 'blobstore.compact',
+  frequency       => 'cron',
+  cron_expression => '0 0 2 * * ?',
+  properties      => { 'blobstoreName' => 'docker-proxy' },
+}
+```
+
+##### Delete unused Docker manifests and images
+
+```puppet
+nexus_task { 'Docker - delete unused manifests and images':
+  type            => 'repository.docker.gc',
+  frequency       => 'cron',
+  cron_expression => '0 30 1 * * ?',
+  properties      => { 'repositoryName' => '*', 'deployOffset' => 24 },
+}
+```
+
+#### Properties
+
+The following properties are available in the `nexus_task` type.
+
+##### `alert_email`
+
+Data type: `Optional[String[1]]`
+
+Email address notified according to notification_condition.
+
+##### `cron_expression`
+
+Data type: `Optional[String[1]]`
+
+The schedule when frequency is cron, like 0 0 2 * * ? for every day at 02:00.
+
+##### `enabled`
+
+Data type: `Boolean`
+
+Whether the task runs on its schedule.
+
+Default value: `true`
+
+##### `ensure`
+
+Data type: `Enum[present, absent]`
+
+Whether this task should be present or absent.
+
+Default value: `present`
+
+##### `frequency`
+
+Data type: `Enum[manual, cron, once, hourly, daily, weekly, monthly]`
+
+Run the task only when started by hand, or on cron_expression. Only manual and cron can be set;
+             the other values are how Nexus reports a task scheduled otherwise, which Puppet then changes.
+
+Default value: `manual`
+
+##### `notification_condition`
+
+Data type: `Enum['FAILURE', 'SUCCESS_FAILURE']`
+
+When alert_email is notified: on failure only, or on success and failure.
+
+Default value: `FAILURE`
+
+##### `properties`
+
+Data type: `Hash[String[1], Variant[String, Integer, Boolean]]`
+
+The task settings, as the task template names them. Nexus stores them as strings.
+
+Default value: `{}`
+
+##### `type`
+
+Data type: `String[1]`
+
+The task type, like blobstore.compact or repository.docker.gc.
+
+#### Parameters
+
+The following parameters are available in the `nexus_task` type.
+
+* [`name`](#-nexus_task--name)
+
+##### <a name="-nexus_task--name"></a>`name`
+
+namevar
+
+Data type: `String[1]`
+
+The name of the task (unique).
+
+### <a name="nexus_telemetry_acknowledgement"></a>`nexus_telemetry_acknowledgement`
+
+Newer Nexus versions send telemetry that cannot be turned off, and report a "Baseline
+Telemetry" status check as unhealthy until an administrator acknowledges it, in the web
+interface or through the rest api. acknowledged => true records that acknowledgement on your
+behalf. A Nexus without it (an older version) has nothing to change.
+
+Please use the class nexus::config::telemetry instead of this type directly.
+
+#### Examples
+
+##### 
+
+```puppet
+nexus_telemetry_acknowledgement { 'mandatory':
+  acknowledged => true,
+}
+```
+
+#### Properties
+
+The following properties are available in the `nexus_telemetry_acknowledgement` type.
+
+##### `acknowledged`
+
+Data type: `Boolean`
+
+Whether the mandatory telemetry is acknowledged: true only, as Puppet does not take it back (false fails the resource).
+
+##### `ensure`
+
+Data type: `Enum[present, absent]`
+
+The acknowledgement cannot be removed: absent changes nothing.
+
+Default value: `present`
+
+#### Parameters
+
+The following parameters are available in the `nexus_telemetry_acknowledgement` type.
+
+* [`name`](#-nexus_telemetry_acknowledgement--name)
+
+##### <a name="-nexus_telemetry_acknowledgement--name"></a>`name`
+
+namevar
+
+Data type: `String[1]`
+
+A name for the acknowledgement, like mandatory: there is one.
+
+### <a name="nexus_truststore_certificate"></a>`nexus_truststore_certificate`
+
+Nexus uses its truststore for the connections that enable use_trust_store, like an LDAP
+server over ldaps or a proxy repository whose remote uses a private certificate authority.
+
+The title is the subject common name of the certificate: Nexus identifies its certificates
+by fingerprint and the common name is how a certificate is found again. The certificate is
+compared by fingerprint, so a renewed certificate of the same name replaces the old one: the
+new one is added first, then the others of that name are removed. Two certificates of the same
+name cannot both be kept (an old and a new root during a rotation, for example): the truststore
+keeps the one the manifest gives and removes the others, and ensure => absent removes all of them.
+
+#### Examples
+
+##### Trust a private root certificate authority
+
+```puppet
+nexus_truststore_certificate { 'Example Root CA':
+  pem => file('profile/example-root-ca.pem'),
+}
+```
+
+#### Properties
+
+The following properties are available in the `nexus_truststore_certificate` type.
+
+##### `ensure`
+
+Data type: `Enum[present, absent]`
+
+Whether this certificate should be in the truststore.
+
+Default value: `present`
+
+##### `fingerprints`
+
+Data type: `Array[String]`
+
+The SHA-1 fingerprints of the certificates of this name in the truststore.
+
+##### `pem`
+
+Data type: `String[1]`
+
+The certificate, PEM encoded.
+
+#### Parameters
+
+The following parameters are available in the `nexus_truststore_certificate` type.
+
+* [`name`](#-nexus_truststore_certificate--name)
+
+##### <a name="-nexus_truststore_certificate--name"></a>`name`
+
+namevar
+
+Data type: `String[1]`
+
+The subject common name of the certificate.
 
 ### <a name="nexus_user"></a>`nexus_user`
 
@@ -2385,7 +4639,7 @@ The last name of the user.
 
 Data type: `Variant[String[1], Sensitive[String[1]]]`
 
-The password of the user.
+The password of the user. Nexus does not return it: it is compared by logging in with it.
 
 ##### `read_only`
 
@@ -2430,4 +4684,77 @@ namevar
 Data type: `String`
 
 The login name of the user.
+
+## Functions
+
+### <a name="nexus--digest"></a>`nexus::digest`
+
+Type: Ruby 4.x API
+
+The SHA-256 digest of a value, in hexadecimal: tells a value apart without holding it.
+
+#### `nexus::digest(Variant[String, Sensitive[String]] $value)`
+
+The nexus::digest function.
+
+Returns: `String` Its SHA-256 digest.
+
+##### `value`
+
+Data type: `Variant[String, Sensitive[String]]`
+
+The value, as a String or a Sensitive.
+
+### <a name="nexus--to_json"></a>`nexus::to_json`
+
+Type: Ruby 4.x API
+
+Write data as indented JSON, without a dependency on a particular stdlib version.
+
+#### `nexus::to_json(Data $data)`
+
+The nexus::to_json function.
+
+Returns: `String` The JSON text, with a final newline.
+
+##### `data`
+
+Data type: `Data`
+
+The data to write.
+
+## Data types
+
+### <a name="Nexus--Authentication"></a>`Nexus::Authentication`
+
+The password may be Sensitive, and so may the whole hash, which keeps the password out of the
+catalog stored by PuppetDB too.
+
+Alias of
+
+```puppet
+Struct[{
+    type                 => Enum['username', 'ntlm'],
+    username             => String[1],
+    password             => Variant[String[1], Sensitive[String[1]]],
+    Optional[ntlmHost]   => Optional[String[1]],
+    Optional[ntlmDomain] => Optional[String[1]],
+}]
+```
+
+### <a name="Nexus--Proxy"></a>`Nexus::Proxy`
+
+The password may be Sensitive, and so may the whole hash, which keeps the password out of the
+catalog stored by PuppetDB too.
+
+Alias of
+
+```puppet
+Struct[{
+    host               => Stdlib::Host,
+    port               => Stdlib::Port,
+    Optional[username] => String[1],
+    Optional[password] => Variant[String[1], Sensitive[String[1]]],
+}]
+```
 
