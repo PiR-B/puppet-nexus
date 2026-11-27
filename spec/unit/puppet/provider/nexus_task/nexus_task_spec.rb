@@ -56,6 +56,18 @@ RSpec.describe Puppet::Provider::NexusTask::NexusTask do
     expect(resources.first[:properties]).to eq('deployOffset' => '24', 'repositoryName' => '*')
   end
 
+  it 'refuses a present task without a type' do
+    expect { provider.canonicalize(context, [{ name: 'x', ensure: 'present', frequency: 'manual', properties: {} }]) }
+      .to raise_error(Puppet::ResourceError, 'nexus_task[x]: type is required for a present task')
+    expect(transport).not_to receive(:post_request)
+    expect { provider.create(context, 'x', { frequency: 'manual' }) }.to raise_error(Puppet::ResourceError, %r{type is required})
+  end
+
+  it 'takes a task being removed without a type' do
+    expect(provider.canonicalize(context, [{ name: 'x', ensure: 'absent', properties: {} }])).to eq([{ name: 'x', ensure: 'absent', properties: {} }])
+    expect(Puppet::Type.type(:nexus_task).type_definition.attributes[:type][:type]).to eq('Optional[String[1]]')
+  end
+
   it 'creates a task with its schedule' do
     expect(transport).to receive(:post_request).with(
       context, 'tasks',

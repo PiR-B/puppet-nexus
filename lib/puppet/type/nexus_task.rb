@@ -22,6 +22,11 @@ Puppet::ResourceApi.register_type(
         properties      => { 'blobstoreName' => 'docker-proxy' },
       }
 
+    @example Remove a task by its name
+      nexus_task { 'Compact docker-proxy':
+        ensure => absent,
+      }
+
     @example Delete unused Docker manifests and images
       nexus_task { 'Docker - delete unused manifests and images':
         type            => 'repository.docker.gc',
@@ -43,8 +48,8 @@ Puppet::ResourceApi.register_type(
       behaviour: :namevar
     },
     type: {
-      type: 'String[1]',
-      desc: 'The task type, like blobstore.compact or repository.docker.gc.',
+      type: 'Optional[String[1]]',
+      desc: 'The task type, like blobstore.compact or repository.docker.gc. Required for a present task; a task is removed by its name alone.',
       behaviour: :init_only
     },
     enabled: {
