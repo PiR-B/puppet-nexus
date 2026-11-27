@@ -9,7 +9,13 @@
 # @param email_address
 #   The email address of the administrator.
 # @param roles
-#   The assigned roles of the administrator. It should include 'nx-admin'.
+#   The assigned roles of the administrator. It should include 'nx-admin'. Built-in roles only: the
+#   other rest api resources, the nexus_role resources included, are applied after the admin user, so
+#   a role of the catalog here would make a dependency cycle.
+# @param previous_password
+#   The password Nexus has, for the run that changes the password: Puppet logs in with it until the
+#   admin user has the new one. Without it, a changed password is refused by Nexus and every rest api
+#   resource fails. Remove it once the change is applied.
 # @param password
 #   The password of the administrator. If not given there will be generated a random password.
 #
@@ -23,11 +29,13 @@ class nexus::config::admin (
   String[1] $email_address = 'admin@example.org',
   Array[String[1]] $roles = ['nx-admin'],
   Optional[Variant[String[1], Sensitive[String[1]]]] $password = undef,
+  Optional[Variant[String[1], Sensitive[String[1]]]] $previous_password = undef,
 ) {
+  # Sensitive, so that it is never shown
   if $password {
-    $real_password = $password
+    $real_password = Sensitive(unwrap($password))
   } else {
-    $real_password = extlib::cache_data('nexus_cache_data', 'admin_password', extlib::random_password(16))
+    $real_password = Sensitive(extlib::cache_data('nexus_cache_data', 'admin_password', extlib::random_password(16)))
   }
 
   nexus_user { $username:
