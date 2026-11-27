@@ -32,6 +32,36 @@ describe 'nexus::resource::blobstore::file' do
     end
   end
 
+  it 'manages no compact task by default' do
+    is_expected.to have_nexus_task_resource_count(0)
+  end
+
+  context 'with a compact schedule' do
+    let(:params) { { compact_cron: '0 0 3 ? * SUN' } }
+
+    it 'compacts the blobstore on that schedule, once it exists' do
+      is_expected.to contain_nexus_task('Compact blob store docker-hosted').with(
+        ensure: 'present',
+        type: 'blobstore.compact',
+        frequency: 'cron',
+        cron_expression: '0 0 3 ? * SUN',
+        properties: { 'blobstoreName' => 'docker-hosted' },
+      ).that_requires('Nexus_blobstore[docker-hosted]')
+    end
+
+    context 'and the blobstore absent' do
+      let(:params) { { ensure: 'absent', compact_cron: '0 0 3 ? * SUN' } }
+
+      it 'removes the task before the blobstore' do
+        is_expected.to contain_nexus_blobstore('docker-hosted').with(ensure: 'absent')
+        is_expected.to contain_nexus_task('Compact blob store docker-hosted')
+          .with(ensure: 'absent')
+          .without(['type', 'frequency', 'cron_expression', 'properties'])
+          .that_comes_before('Nexus_blobstore[docker-hosted]')
+      end
+    end
+  end
+
   context 'with a quota limit of 0, which Nexus refuses' do
     let(:params) { { soft_quota: { 'type' => 'spaceUsedQuota', 'limit' => 0 } } }
 
