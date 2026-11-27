@@ -49,6 +49,11 @@ RSpec.describe Puppet::Provider::NexusContentSelector::NexusContentSelector do
     provider.update(context, 'team images', { description: 'd', expression: 'format == "raw"' })
   end
 
+  it 'deletes the selector at the url encoded name' do
+    expect(transport).to receive(:delete_request).with(context, 'security/content-selectors/team%20images').and_return(response(''))
+    provider.delete(context, 'team images')
+  end
+
   it 'fails with what Nexus refuses' do
     allow(transport).to receive(:delete_request).with(context, 'security/content-selectors/team-images').and_return(response('in use', success: false))
     expect { provider.delete(context, 'team-images') }.to raise_error(Puppet::ResourceError, 'in use')
