@@ -3,13 +3,16 @@
 # @param enabled
 #   Enable to let nexus repository manager send emails.
 # @param host
-#   The smtp host to connect to.
+#   The smtp host to connect to. Newer Nexus versions refuse a host on a private or loopback address
+#   unless it is allowed in nexus::config::ssrf_protection.
 # @param port
 #   The port to connect to send emails.
 # @param username
 #   The username to connect to the smtp server.
 # @param password
-#   The password to connect to the smtp server.
+#   The password to connect to the smtp server. Nexus does not return it: it is never compared nor
+#   shown, and a new one is sent with the next change of another setting. Give it as Sensitive to keep
+#   it out of the catalog PuppetDB stores.
 # @param from_address
 #   The email address used to set as From-Header.
 # @param subject_prefix
@@ -33,7 +36,7 @@ class nexus::config::email (
   Stdlib::Host $host = 'localhost',
   Stdlib::Port $port = 25,
   String $username = '', # lint:ignore:params_empty_string_assignment
-  Optional[String[1]] $password = undef,
+  Optional[Variant[String[1], Sensitive[String[1]]]] $password = undef,
   String[1] $from_address = 'nexus@example.org',
   Optional[String[1]] $subject_prefix = undef,
   Boolean $start_tls_enabled = false,
@@ -42,13 +45,24 @@ class nexus::config::email (
   Boolean $ssl_server_identity_check_enabled = false,
   Boolean $nexus_trust_store_enabled = false,
 ) {
+  # Nexus returns no password, and an empty user name as null
+  $secrets = $password ? {
+    undef   => undef,
+    default => Sensitive({ 'password' => unwrap($password) }),
+  }
+  $real_username = $username ? {
+    ''      => undef,
+    default => $username,
+  }
+
   nexus_setting { 'email':
+    secrets    => $secrets,
     attributes => {
       'enabled'                       => $enabled,
       'host'                          => $host,
       'port'                          => $port,
-      'username'                      => $username,
-      'password'                      => $password,
+      'username'                      => $real_username,
+      'password'                      => undef, # sent from secrets, returned as null
       'fromAddress'                   => $from_address,
       'subjectPrefix'                 => $subject_prefix,
       'startTlsEnabled'               => $start_tls_enabled,

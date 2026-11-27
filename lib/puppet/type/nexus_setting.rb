@@ -9,7 +9,7 @@ Puppet::ResourceApi.register_type(
 
         Please use nexus::config::* classes instead of this one directly.
   EOS
-  features: ['simple_get_filter'],
+  features: ['custom_insync', 'simple_get_filter'],
   attributes: {
     ensure: {
       type: 'Enum[present, absent]',
@@ -22,8 +22,19 @@ Puppet::ResourceApi.register_type(
       behaviour: :namevar
     },
     attributes: {
-      type: 'Hash',
-      desc: 'The config settings returned from the given api endpoint.'
+      type: 'Variant[Hash, Array]',
+      desc: 'The config settings returned from the given api endpoint (a list for some, like the active realms).'
+    },
+    secrets: {
+      type: 'Optional[Sensitive[Hash[String[1], Data]]]',
+      desc: 'Settings Nexus does not return, like a password: merged into the attributes (nested hashes too) on every change, never compared nor shown.',
+      sensitive: true
+    },
+    unordered: {
+      type: 'Array[String[1]]',
+      desc: 'The attributes whose list Nexus returns in an order of its own: compared in any order.',
+      behaviour: :parameter,
+      default: []
     }
   },
 )
