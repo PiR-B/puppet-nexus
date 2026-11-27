@@ -84,6 +84,8 @@ class role_nexus_server {
 
 Valid versions and revisions can be picked from the [official page](https://help.sonatype.com/repomanager3/download/download-archives---repository-manager-3)
 
+This module was tested with Nexus 3.88.0 and 3.98.3 (Community Edition, PostgreSQL datastore).
+
 ### Nginx proxy
 The following is setup for using the
 [puppet/puppet-nginx](https://github.com/voxpupuli/puppet-nginx) module. Nexus
@@ -121,6 +123,27 @@ https://${::fqdn}/
   }
 ```
 
+## Upgrading Nexus
+Set the new `version`: Puppet downloads the archive, extracts it beside the running version, switches the
+service to the new directory and restarts Nexus, which migrates its database as it starts. The archive is
+extracted into a staging directory and moved into place once complete: an extraction that fails (like on a
+full disk) is done again by the next run, and Nexus is not restarted on a partial install.
+
+* Back up the database first. The migration is one-way: the previous version does not start on a migrated
+  database.
+* The Community Edition answers every client download and upload with HTTP 403 ("You must accept the End
+  User License Agreement") until its end user license agreement is accepted: see `nexus::config::eula`. An
+  upgraded instance keeps the state it had.
+* From 3.97, the telemetry is mandatory: an administrator must acknowledge it (`nexus::config::telemetry`)
+  and its uploads must succeed, or the instance becomes read-only after a grace period (30 days in 3.98).
+  Nexus needs outbound HTTPS to `nxrm.telemetry.sonatype.com` (the uploads) and
+  `license.telemetry.sonatype.com` (the signing key).
+* `download_folder` defaults to the install root. That filesystem must hold the archive (about 525 MB for
+  3.98) beside its extraction (about 675 MB) and the running version. Point `download_folder` to another
+  filesystem if it is small; the archive is deleted once extracted.
+* `purge_installations` (default true) deletes the directory of the previous version in the same run: no
+  older install is left on disk to fall back to.
+
 ## Docker
 To use nexus repository for docker you need to read the documentation for some additional config settings.
 [Docker Repository Reverse Proxy Strategies](https://help.sonatype.com/repomanager3/nexus-repository-administration/formats/docker-registry/docker-repository-reverse-proxy-strategies)
@@ -144,8 +167,11 @@ Keep in mind that pushing to docker group repository is a pro feature of nexus r
 
 ## Cleanup policies and tasks
 A cleanup policy selects the components to delete; the repositories it applies to name it in
-`cleanup_policy_names`. The disk space comes back when the "Admin - Compact blob store" task runs
-on the blob store. The community edition has no public rest api for cleanup policies: the provider
+`cleanup_policy_names`. A cleanup policy, like any deletion, only marks the content as deleted: the
+disk space comes back when the "Admin - Compact blob store" task runs on the blob store. The
+`compact_cron` parameter of `nexus::resource::blobstore::file` manages that task, named
+"Compact blob store <name>"; it is removed before the blobstore when the blobstore is `absent`. A cleanup
+policy being removed is removed after the repositories that named it. The community edition has no public rest api for cleanup policies: the provider
 then uses the endpoint of the Nexus web interface. Managing tasks needs a Nexus version whose rest
 api can create them (`POST /v1/tasks`); `GET /v1/tasks/templates` lists the task types and their
 properties.
@@ -170,11 +196,13 @@ properties.
     properties      => { 'repositoryName' => '*', 'deployOffset' => 24 },
   }
 
-  nexus_task { 'Compact docker-hub':
-    type            => 'blobstore.compact',
-    frequency       => 'cron',
-    cron_expression => '0 0 2 * * ?',
-    properties      => { 'blobstoreName' => 'docker-hub' },
+  nexus::resource::blobstore::file { 'docker-hub':
+    compact_cron => '0 0 2 * * ?',
+  }
+
+  # A task is removed by its name
+  nexus_task { 'Old task':
+    ensure => absent,
   }
 ```
 
@@ -182,9 +210,13 @@ properties.
 `nexus::config::realms` (included by `nexus::config` with `manage_api_resources`, set in Hiera) sets the active realms in order;
 the others are deactivated. The Docker
 bearer token realm is needed for anonymous docker pull, and `LdapRealm` for the users of an
-LDAP server. A connection over ldaps with `use_trust_store` needs the certificate authority of the
-server in the Nexus truststore. With `ldap_groups_as_roles`, the members of an LDAP group get the
-Nexus role whose id is the name of the group.
+LDAP server. Put `LdapRealm` after the local realm: Puppet logs in to the rest api as a local user.
+
+The example below works with directories that list the groups of a user in a `memberOf` attribute, like
+LLDAP: the `dynamic` group type reads that attribute. A connection over ldaps with `use_trust_store` needs
+the certificate authority of the server in the Nexus truststore. With `ldap_groups_as_roles`, the members
+of an LDAP group get the Nexus role whose id is the name of the group: a `nexus_role` named like the group
+gives them its privileges and roles, here `nx-admin`.
 
 ```yaml
 nexus::config::realms::active:
@@ -199,25 +231,30 @@ nexus::config::realms::active:
   }
 
   nexus_ldap_server { 'directory':
-    protocol                 => 'ldaps',
-    use_trust_store          => true,
-    host                     => 'ldap.example.com',
-    port                     => 636,
-    search_base              => 'dc=example,dc=com',
-    auth_scheme              => 'SIMPLE',
-    auth_username            => 'uid=nexus,ou=people,dc=example,dc=com',
-    auth_password            => Sensitive('secret'),
-    user_base_dn             => 'ou=people',
-    user_object_class        => 'person',
-    ldap_groups_as_roles     => true,
-    group_type               => 'dynamic',
-    user_member_of_attribute => 'memberOf',
+    protocol                     => 'ldaps',
+    use_trust_store              => true,
+    host                         => 'ldap.example.com',
+    port                         => 636,
+    search_base                  => 'dc=example,dc=com',
+    auth_scheme                  => 'SIMPLE',
+    auth_username                => 'uid=nexus,ou=people,dc=example,dc=com',
+    auth_password                => Sensitive('secret'),
+    user_base_dn                 => 'ou=people',
+    user_object_class            => 'person',
+    user_id_attribute            => 'uid',
+    user_real_name_attribute     => 'cn',
+    user_email_address_attribute => 'mail',
+    ldap_groups_as_roles         => true,
+    group_type                   => 'dynamic',
+    user_member_of_attribute     => 'memberOf',
+    require                      => Nexus_truststore_certificate['Example Root CA'],
   }
 
+  # The members of the LDAP group nexus-admins
   nexus_role { 'nexus-admins':
-    id    => 'nexus-admins',
-    name  => 'nexus-admins',
-    roles => ['nx-admin'],
+    description => 'Members of the LDAP group nexus-admins',
+    privileges  => [],
+    roles       => ['nx-admin'],
   }
 ```
 
@@ -406,7 +443,8 @@ Nexus refuses a name that does not exist: a repository after its blobstore, rout
 policies and group members; a privilege after its repository and content selector; a role after its
 privileges and roles; a user after its roles; a task after the repository or blobstore its properties
 name. What is removed goes the other way where Nexus refuses to remove what is in use: a blobstore, a
-routing rule or a content selector after the resources that used it. No `require` is needed. The roles
+routing rule, a cleanup policy or a content selector after the resources that used it, a compact task
+of `nexus::resource::blobstore::file` before its blobstore. No `require` is needed. The roles
 of the managed admin user (`nexus::config::admin::roles`) must be built-in ones, like `nx-admin`: a role
 of the catalog comes after the admin user. The class `nexus` collects the resources of these types to order
 them, which realizes the virtual ones.

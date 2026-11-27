@@ -1014,6 +1014,14 @@ nexus::resource::blobstore::file { 'docker-hosted':
 }
 ```
 
+##### Compact the blobstore every Sunday at 03:00
+
+```puppet
+nexus::resource::blobstore::file { 'docker-proxy':
+  compact_cron => '0 0 3 ? * SUN',
+}
+```
+
 #### Parameters
 
 The following parameters are available in the `nexus::resource::blobstore::file` defined type:
@@ -1021,6 +1029,7 @@ The following parameters are available in the `nexus::resource::blobstore::file`
 * [`ensure`](#-nexus--resource--blobstore--file--ensure)
 * [`path`](#-nexus--resource--blobstore--file--path)
 * [`soft_quota`](#-nexus--resource--blobstore--file--soft_quota)
+* [`compact_cron`](#-nexus--resource--blobstore--file--compact_cron)
 
 ##### <a name="-nexus--resource--blobstore--file--ensure"></a>`ensure`
 
@@ -1055,6 +1064,19 @@ check (/service/rest/v1/status/check) turns unhealthy and a warning is logged. t
 spaceUsedQuota (the blobstore uses more than limit) or spaceRemainingQuota (less than limit is
 left on its disk); limit is in bytes (the rest api documentation says megabytes, but Nexus reads
 bytes). Unset, the blobstore has no quota, and one set in Nexus is removed.
+
+Default value: `undef`
+
+##### <a name="-nexus--resource--blobstore--file--compact_cron"></a>`compact_cron`
+
+Data type: `Optional[String[1]]`
+
+A Quartz cron expression (seconds first, in the time zone of the Nexus server), like
+'0 0 2 * * ?' for every day at 02:00: a nexus_task named "Compact blob store <title>" compacts
+the blobstore on that schedule. The cleanup policies and the deletions only mark the content as
+deleted: the disk space is freed when the blobstore is compacted. Unset, no task is managed (a
+task of that name made by hand is left as it is). With ensure absent, the task is removed
+before the blobstore.
 
 Default value: `undef`
 
@@ -3366,6 +3388,10 @@ Which criteria a format supports depends on the Nexus version: Nexus refuses the
 
 The space is freed by the "Admin - Compact blob store" task (see nexus_task).
 
+Deleting a cleanup policy a repository still names is refused, or drops the policy from that
+repository, depending on the Nexus version: a policy being removed is removed after the
+nexus_repository resources of the catalog.
+
 #### Examples
 
 ##### Delete proxied content stored 30 days ago or more and not downloaded for 60 days
@@ -4385,6 +4411,14 @@ nexus_task { 'Compact docker-proxy':
 }
 ```
 
+##### Remove a task by its name
+
+```puppet
+nexus_task { 'Compact docker-proxy':
+  ensure => absent,
+}
+```
+
 ##### Delete unused Docker manifests and images
 
 ```puppet
@@ -4455,9 +4489,9 @@ Default value: `{}`
 
 ##### `type`
 
-Data type: `String[1]`
+Data type: `Optional[String[1]]`
 
-The task type, like blobstore.compact or repository.docker.gc.
+The task type, like blobstore.compact or repository.docker.gc. Required for a present task; a task is removed by its name alone.
 
 #### Parameters
 
