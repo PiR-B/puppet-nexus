@@ -1,46 +1,22 @@
 # frozen_string_literal: true
 
 require 'puppet/resource_api/simple_provider'
-require 'puppet/util/network_device/config'
+require_relative '../../../puppet_x/nexus/device'
 
 # Implementation for the nexus_user type using the Resource API.
 class Puppet::Provider::NexusUser::NexusUser < Puppet::ResourceApi::SimpleProvider
-  # Init connection to the rest api
-  def initialize
-    super
-    local_device = Puppet::Util::NetworkDevice::Config.devices['localhost_nexus_rest_api']
-    config_file = local_device['url'] unless local_device.nil?
-    Puppet::ResourceApi::Transport.inject_device('nexus_rest_api', config_file) unless File.exist?(config_file)
-  end
+  # The connection to the rest api is set up at the first read or change
+  prepend PuppetX::Nexus::Device
 
-  # Check function if user password is correct
+  # Nexus does not return the password: it is in sync when the user can log in with it. A user who
+  # cannot log in (disabled, locked, or to change the password) is not compared. The change is
+  # reported without the value. Every other property gets the default comparison (nil).
   def insync?(context, name, property_name, _is_hash, should_hash)
+    return nil unless property_name == :password
+    return true unless active?(should_hash)
+
     context.debug("Checking whether #{property_name} is out of sync")
-    case property_name
-    when :password
-      if should_hash[property_name].respond_to?(:unwrap)
-        context.debug("Unwrapping #{property_name}")
-        password_unwrapped = should_hash[property_name].unwrap
-      else
-        password_unwrapped = should_hash[property_name]
-      end
-
-      res = Puppet.runtime[:http].get(
-        context.transport.build_uri('status'),
-        options: {
-          basic_auth: {
-            user: name,
-            password: password_unwrapped
-          }
-        },
-      )
-
-      unless res.success?
-        res = context.transport.put_request_text(context, "security/users/#{name}/change-password", password_unwrapped)
-      end
-
-      res.success?
-    end
+    login?(context, name, should_hash[:password]) || [false, 'password changed']
   end
 
   # convert keys of the given hash to snake_case
@@ -67,31 +43,63 @@ class Puppet::Provider::NexusUser::NexusUser < Puppet::ResourceApi::SimpleProvid
   def get(context)
     res = context.transport.get_request(context, 'security/users')
 
-    context.err(res.body) unless res.success?
+    raise Puppet::ResourceError, res.body unless res.success?
 
-    Puppet::Util::Json.load(res.body).map do |user|
+    users = Puppet::Util::Json.load(res.body).map do |user|
       keys_to_snake_case(user.merge({ 'ensure' => 'present' }))
+    end
+    canonicalize(context, users)
+  end
+
+  # Nexus returns the roles in an order of its own: compare them in any order
+  def canonicalize(_context, resources)
+    resources.each do |resource|
+      [:roles, :external_roles].each do |attribute|
+        resource[attribute] = resource[attribute].sort if resource[attribute].is_a?(Array)
+      end
     end
   end
 
   # Creates new user if they not exist yet
-  def create(context, name, should)
-    res = context.transport.post_request(context, 'security/users', keys_to_camelcase(should))
+  def create(context, _name, should)
+    res = context.transport.post_request(context, 'security/users', keys_to_camelcase(should.merge(password: unwrap(should[:password]))))
 
-    context.err(name, res.body) unless res.success?
+    raise Puppet::ResourceError, res.body unless res.success?
   end
 
-  # Update already existing user
+  # Update already existing user: the rest api changes the password on its own endpoint
   def update(context, name, should)
-    res = context.transport.put_request(context, "security/users/#{name}", keys_to_camelcase(should))
+    res = context.transport.put_request(context, "security/users/#{name}", keys_to_camelcase(should.reject { |key, _| key == :password }))
+    raise Puppet::ResourceError, res.body unless res.success?
 
-    context.err(name, res.body) unless res.success?
+    return if should[:password].nil? || !active?(should) || login?(context, name, should[:password])
+
+    res = context.transport.put_request_text(context, "security/users/#{name}/change-password", unwrap(should[:password]))
+    raise Puppet::ResourceError, res.body unless res.success?
   end
 
   # Delete existing user if they set to absent
   def delete(context, name)
     res = context.transport.delete_request(context, "security/users/#{name}")
 
-    context.err(name, res.body) unless res.success?
+    raise Puppet::ResourceError, res.body unless res.success?
+  end
+
+  private
+
+  def active?(should)
+    (should[:status] || 'active').to_s == 'active'
+  end
+
+  def unwrap(password)
+    password.respond_to?(:unwrap) ? password.unwrap : password
+  end
+
+  # Whether the user can log in with the password
+  def login?(context, name, password)
+    Puppet.runtime[:http].get(
+      context.transport.build_uri('status'),
+      options: { basic_auth: { user: name, password: unwrap(password) } },
+    ).success?
   end
 end

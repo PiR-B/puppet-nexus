@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'puppet/resource_api'
+require_relative '../../puppet_x/nexus/sensitive'
 
 Puppet::ResourceApi.register_type(
   name: 'nexus_user',
@@ -19,7 +20,11 @@ Puppet::ResourceApi.register_type(
         }
         ```
   EOS
-  features: ['custom_insync'],
+  features: ['canonicalize', 'custom_insync'],
+  # Nexus refuses a user with a role that does not exist
+  autorequire: {
+    nexus_role: '$roles'
+  },
   attributes: {
     ensure: {
       type: 'Enum[present, absent]',
@@ -33,7 +38,8 @@ Puppet::ResourceApi.register_type(
     },
     password: {
       type: 'Variant[String[1], Sensitive[String[1]]]',
-      desc: 'The password of the user.'
+      desc: 'The password of the user. Nexus does not return it: it is compared by logging in with it.',
+      sensitive: true
     },
     first_name: {
       type: 'String',
@@ -73,3 +79,6 @@ Puppet::ResourceApi.register_type(
     }
   },
 )
+
+# The password is never shown, also when the manifest does not give it as Sensitive
+PuppetX::Nexus::Sensitive.always(Puppet::Type.type(:nexus_user), :password)
