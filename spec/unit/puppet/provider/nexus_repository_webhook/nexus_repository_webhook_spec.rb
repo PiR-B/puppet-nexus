@@ -72,4 +72,26 @@ RSpec.describe Puppet::Provider::NexusRepositoryWebhook::NexusRepositoryWebhook 
                                               .and_return(response({}))
     provider.update(context, 'images', webhook.merge(secret: Puppet::Pops::Types::PSensitiveType::Sensitive.new('new')))
   end
+
+  context 'with a webhook that has no secret' do
+    let(:capabilities) do
+      [{ 'id' => 'w3', 'type' => 'webhook.repository', 'notes' => 'images', 'enabled' => true,
+         'properties' => { 'repository' => 'docker-hosted', 'names' => 'component', 'url' => 'https://hooks.example.com/a' } }]
+    end
+
+    it 'sends none when none is given' do
+      expect(transport).to receive(:put_request).with(
+        context, 'capabilities/w3',
+        { 'type' => 'webhook.repository', 'enabled' => true, 'notes' => 'images',
+          'properties' => { 'repository' => 'docker-hosted', 'names' => 'component', 'url' => 'https://hooks.example.com/a' } }
+      ).and_return(response({}))
+      provider.update(context, 'images', webhook)
+    end
+
+    it 'sends the one given' do
+      expect(transport).to receive(:put_request).with(context, 'capabilities/w3', hash_including('properties' => hash_including('secret' => 'new')))
+                                                .and_return(response({}))
+      provider.update(context, 'images', webhook.merge(secret: Puppet::Pops::Types::PSensitiveType::Sensitive.new('new')))
+    end
+  end
 end
