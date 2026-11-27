@@ -42,6 +42,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `previous_password` in `nexus::config::admin`: the admin password can be changed (Puppet logs in with the previous
   one until Nexus has the new one); the transport tries the configured, the previous and the initial password
 - The `Nexus::Authentication` and `Nexus::Proxy` data types: credentials that may be given as a whole `Sensitive`
+- `compact_cron` in `nexus::resource::blobstore::file`: a "Compact blob store <name>" task on that schedule,
+  removed before the blobstore
+- README: upgrading Nexus, an LDAP example for directories with `memberOf` (like LLDAP), the Nexus versions tested
 
 ### Changed
 - `nexus_repository` and `nexus_blobstore` compare only the attributes set in the manifest: fields added
@@ -72,6 +75,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A change Nexus refuses fails the resource (it was logged, and the run reported a successful change)
 - `puppet resource` lists every resource of a type (but `nexus_setting`, whose resources are endpoints)
 - `nexus::config::email` sends the password without comparing nor showing it, and sends an empty username as null
+- A `nexus_cleanup_policy` being removed is removed after the repositories of the catalog (but a present one that
+  still names it)
+- `nexus_task` needs `type` only for a present task: a task is removed by its name alone
 
 ### Fixed
 - `nexus_blobstore`: a blobstore was never created and attribute changes were never applied
@@ -88,6 +94,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   default host
 - `nexus_role`: reads only the roles of Nexus (source default): the groups of an LDAP server, which Nexus
   also lists as roles, made the role that maps a group (named like it) fail with "not found"
+- `nexus::package`: an extraction that failed halfway (like on a full disk) left a partial version directory that
+  the next run took as installed, switching the service to it and restarting Nexus on a broken install. The
+  archive is extracted into a staging directory and moved into place once complete; an existing install is not
+  extracted again
 
 ## [5.0.1]
 ### Changed
