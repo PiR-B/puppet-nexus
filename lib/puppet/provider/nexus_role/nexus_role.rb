@@ -28,9 +28,11 @@ class Puppet::Provider::NexusRole::NexusRole < Puppet::ResourceApi::SimpleProvid
     end
   end
 
-  # Return all existing roles as resources
+  # Return the roles of Nexus as resources. Only its own roles (source default): Nexus also lists
+  # the groups of an LDAP server as roles of source LDAP, and the role that grants a group its
+  # privileges has the group's name as id.
   def get(context)
-    res = context.transport.get_request(context, 'security/roles')
+    res = context.transport.get_request(context, 'security/roles?source=default')
     raise Puppet::ResourceError, res.body unless res.success?
     roles = Puppet::Util::Json.load(res.body).map do |role|
       keys_to_snake_case(role.merge({ 'ensure' => 'present' }))
