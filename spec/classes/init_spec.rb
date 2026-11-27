@@ -91,6 +91,10 @@ describe 'nexus', type: :class do
           it { is_expected.to contain_nexus_blobstore('files').that_requires('Class[nexus::config::admin]') }
           it { is_expected.to contain_nexus_secrets_key('key-2026').that_comes_before('Class[nexus::config::admin]') }
           it { is_expected.to contain_nexus_secrets_key('key-2026').that_requires('Class[nexus::config::device]') }
+
+          it 'writes device.conf before the secrets key, whose read waits for Nexus through the device' do
+            is_expected.to contain_concat('/etc/puppetlabs/puppet/device.conf').that_comes_before('Nexus_secrets_key[key-2026]')
+          end
         end
 
         context 'with the admin password' do
@@ -100,9 +104,10 @@ describe 'nexus', type: :class do
           let(:pre_condition) { "class { 'nexus::config::admin': password => Sensitive('admin-secret') }" }
           let(:credentials) { catalogue.resource('File', '/etc/puppetlabs/puppet/devices/localhost_nexus_rest_api.conf') }
 
-          it 'writes the credentials file of the device itself, Sensitive and never shown' do
+          it 'writes the credentials file of the device itself, Sensitive, never shown and with no backup' do
             expect(credentials[:mode]).to eq('0600')
             expect(credentials[:show_diff]).to be(false)
+            expect(credentials[:backup]).to be(false)
             expect(credentials.sensitive_parameters).to include(:content)
             expect(JSON.parse(credentials[:content])).to include('username' => 'admin', 'password' => 'admin-secret')
           end
