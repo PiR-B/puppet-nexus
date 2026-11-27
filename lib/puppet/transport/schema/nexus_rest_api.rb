@@ -37,6 +37,11 @@ Puppet::ResourceApi.register_transport(
       desc: 'The password for the user.',
       sensitive: true
     },
+    previous_password: {
+      type: 'Optional[String]',
+      desc: 'The previous password of the user, tried when the password is refused: Nexus has it until the user is updated.',
+      sensitive: true
+    },
     tmp_pw_file: {
       type: 'Optional[String]',
       desc: 'Path of the file which will contain the initial admin password.',
