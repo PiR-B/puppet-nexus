@@ -1,0 +1,133 @@
+# frozen_string_literal: true
+
+require 'spec_helper'
+
+# The order Nexus needs between roles, privileges, content selectors, repositories, blobstores and routing rules
+describe 'nexus resource relationships' do
+  include ProviderHelpers
+
+  let(:catalog) { Puppet::Resource::Catalog.new }
+  let(:push) do
+    { type: 'repository-content-selector', format: 'docker', repository: 'docker-hosted', content_selector: 'team-images', actions: ['read'] }
+  end
+
+  def add(type, title, attributes = {})
+    resource = Puppet::Type.type(type).new({ name: title }.merge(attributes))
+    catalog.add_resource(resource)
+    resource
+  end
+
+  def required_by(resource)
+    resource.autorequire(catalog).map { |relationship| relationship.source.ref }
+  end
+
+  it 'applies a privilege after the content selector and the repository it names' do
+    add(:nexus_content_selector, 'team-images', expression: 'format == "docker"')
+    add(:nexus_repository, 'docker-hosted', format: 'docker', type: 'hosted', attributes: {})
+    privilege = add(:nexus_privilege, 'team-push', push)
+    expect(required_by(privilege)).to contain_exactly('Nexus_content_selector[team-images]', 'Nexus_repository[docker-hosted]')
+  end
+
+  it 'gives a privilege being removed no requirement' do
+    add(:nexus_content_selector, 'team-images', expression: 'format == "docker"')
+    privilege = add(:nexus_privilege, 'team-push', push.merge(ensure: 'absent'))
+    expect(required_by(privilege)).to be_empty
+  end
+
+  it 'removes a content selector after the privileges of the catalog, but a present one that still names it' do
+    selector = add(:nexus_content_selector, 'team-images', ensure: 'absent')
+    add(:nexus_privilege, 'old-push', ensure: 'absent')
+    add(:nexus_privilege, 'removed-push', push.merge(ensure: 'absent'))
+    add(:nexus_privilege, 'moved-push', push.merge(content_selector: 'other-images'))
+    add(:nexus_privilege, 'team-push', push)
+    expect(required_by(selector)).to contain_exactly('Nexus_privilege[old-push]', 'Nexus_privilege[removed-push]', 'Nexus_privilege[moved-push]')
+  end
+
+  it 'gives a present content selector no requirement' do
+    selector = add(:nexus_content_selector, 'team-images', expression: 'format == "docker"')
+    add(:nexus_privilege, 'team-push', push)
+    expect(required_by(selector)).to be_empty
+  end
+
+  it 'applies a role after the privileges and the roles it names' do
+    add(:nexus_privilege, 'team-push', push)
+    add(:nexus_role, 'monitoring', privileges: ['nx-metrics-all'])
+    role = add(:nexus_role, 'ci', privileges: ['team-push', 'nx-repository-view-*-*-read'], roles: ['monitoring'])
+    expect(required_by(role)).to contain_exactly('Nexus_privilege[team-push]', 'Nexus_role[monitoring]')
+  end
+
+  describe 'repositories' do
+    def repository(title, attributes, state: 'present')
+      add(:nexus_repository, title, ensure: state, format: 'raw', type: 'proxy', attributes: attributes)
+    end
+
+    let(:proxy) { { 'storage' => { 'blobStoreName' => 'github' }, 'routingRuleName' => 'github-projects' } }
+
+    it 'applies a repository after its blobstore and its routing rule' do
+      add(:nexus_blobstore, 'github', type: 'file', attributes: {})
+      add(:nexus_routing_rule, 'github-projects', mode: 'allow', matchers: ['^/a/.*'])
+      expect(required_by(repository('github-releases', proxy))).to contain_exactly('Nexus_blobstore[github]', 'Nexus_routing_rule[github-projects]')
+    end
+
+    it 'applies a repository after the cleanup policies it names' do
+      add(:nexus_cleanup_policy, 'unused', format: '*', last_downloaded: 30)
+      expect(required_by(repository('npm', { 'cleanup' => { 'policyNames' => ['unused', 'not-in-the-catalog'] } }))).to contain_exactly('Nexus_cleanup_policy[unused]')
+    end
+
+    it 'applies a group after its members' do
+      repository('raw-hosted', {})
+      repository('github-releases', {})
+      group = repository('files', { 'group' => { 'memberNames' => ['raw-hosted', 'github-releases', 'not-in-the-catalog'] } })
+      expect(required_by(group)).to contain_exactly('Nexus_repository[raw-hosted]', 'Nexus_repository[github-releases]')
+    end
+
+    it 'gives a repository being removed no requirement' do
+      add(:nexus_blobstore, 'github', type: 'file', attributes: {})
+      expect(required_by(repository('github-releases', proxy, state: 'absent'))).to be_empty
+    end
+
+    it 'removes a blobstore after the repositories of the catalog, but a present one that still names it' do
+      blobstore = add(:nexus_blobstore, 'github', ensure: 'absent', type: 'file', attributes: {})
+      repository('github-releases', proxy, state: 'absent')
+      repository('moved', { 'storage' => { 'blobStoreName' => 'other' } })
+      repository('still-there', proxy)
+      expect(required_by(blobstore)).to contain_exactly('Nexus_repository[github-releases]', 'Nexus_repository[moved]')
+    end
+
+    it 'removes a routing rule after the repositories of the catalog, but a present one that still names it' do
+      rule = add(:nexus_routing_rule, 'github-projects', ensure: 'absent')
+      repository('github-releases', proxy, state: 'absent')
+      repository('unrouted', { 'routingRuleName' => nil })
+      repository('still-there', proxy)
+      expect(required_by(rule)).to contain_exactly('Nexus_repository[github-releases]', 'Nexus_repository[unrouted]')
+    end
+
+    it 'gives a present blobstore or routing rule no requirement' do
+      blobstore = add(:nexus_blobstore, 'github', type: 'file', attributes: {})
+      rule = add(:nexus_routing_rule, 'github-projects', mode: 'allow', matchers: ['^/a/.*'])
+      repository('github-releases', proxy)
+      expect(required_by(blobstore) + required_by(rule)).to be_empty
+    end
+  end
+
+  it 'applies a user after the roles it names' do
+    add(:nexus_role, 'team-ci', privileges: [])
+    user = add(:nexus_user, 'ci', password: 'x', first_name: 'CI', last_name: 'P', email_address: 'ci@example.com', roles: ['team-ci', 'nx-anonymous'])
+    expect(required_by(user)).to contain_exactly('Nexus_role[team-ci]')
+  end
+
+  it 'applies a task after the repository and the blobstore its properties name' do
+    add(:nexus_repository, 'docker-hosted', format: 'docker', type: 'hosted', attributes: {})
+    add(:nexus_blobstore, 'docker', type: 'file', attributes: {})
+    gc = add(:nexus_task, 'gc', type: 'repository.docker.gc', frequency: 'manual', properties: { 'repositoryName' => 'docker-hosted' })
+    compact = add(:nexus_task, 'compact', type: 'blobstore.compact', frequency: 'manual', properties: { 'blobstoreName' => 'docker' })
+    expect(required_by(gc)).to contain_exactly('Nexus_repository[docker-hosted]')
+    expect(required_by(compact)).to contain_exactly('Nexus_blobstore[docker]')
+  end
+
+  it 'applies a repository webhook after its repository' do
+    add(:nexus_repository, 'docker-hosted', format: 'docker', type: 'hosted', attributes: {})
+    webhook = add(:nexus_repository_webhook, 'images', repository: 'docker-hosted', events: ['component'], url: 'https://hooks.example.com/a')
+    expect(required_by(webhook)).to contain_exactly('Nexus_repository[docker-hosted]')
+  end
+end

@@ -98,16 +98,44 @@ class nexus (
     contain nexus::config
 
     Class['nexus::package'] -> Class['nexus::config::properties'] ~> Class['nexus::service']
+    Class['nexus::package'] -> Class['nexus::config::vmoptions'] ~> Class['nexus::service']
   }
 
   contain nexus::service
 
   Class['nexus::user'] -> Class['nexus::package'] ~> Class['nexus::service']
 
-  Class['nexus::service']
-  -> Nexus_user <| |>
+  # The rest api resources wait for Nexus, and for the admin user whose password they log in with
+  # when nexus::config manages it. The other users come after their roles (see nexus_user), which
+  # come after their privileges and the repositories these name. When nexus::config manages the
+  # admin user, nexus_secrets_key (which waits for Nexus after a new key restarts it) comes before.
+  Class['nexus::service'] -> Nexus_secrets_key <| |>
+  if $manage_config and $nexus::manage_api_resources {
+    $api_ready = Class['nexus::config::admin']
+    Class['nexus::service'] -> Class['nexus::config::admin']
+    Class['nexus::config::device'] -> Nexus_secrets_key <| |> -> Class['nexus::config::admin']
+    $api_ready -> Nexus_user <| title != $nexus::config::admin::username |>
+  } else {
+    $api_ready = Class['nexus::service']
+    $api_ready -> Nexus_user <| |>
+  }
+
+  $api_ready
   -> Nexus_setting <| |>
-  -> Nexus_blobstore <| ensure == 'present' |>
+  -> Nexus_blobstore <| ensure != 'absent' |>
   -> Nexus_repository <| |>
   -> Nexus_blobstore <| ensure == 'absent' |>
+
+  $api_ready -> Nexus_capability <| |>
+  $api_ready -> Nexus_cleanup_policy <| |>
+  $api_ready -> Nexus_content_selector <| |>
+  $api_ready -> Nexus_eula <| |>
+  $api_ready -> Nexus_ldap_server <| |>
+  $api_ready -> Nexus_privilege <| |>
+  $api_ready -> Nexus_repository_webhook <| |>
+  $api_ready -> Nexus_role <| |>
+  $api_ready -> Nexus_routing_rule <| |>
+  $api_ready -> Nexus_task <| |>
+  $api_ready -> Nexus_telemetry_acknowledgement <| |>
+  $api_ready -> Nexus_truststore_certificate <| |>
 }

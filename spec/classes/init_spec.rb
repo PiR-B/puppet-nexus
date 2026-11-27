@@ -30,6 +30,8 @@ describe 'nexus', type: :class do
       end
 
       context 'with version and api resources' do
+        include ProviderHelpers
+
         let(:facts) do
           facts[:puppet_settings_deviceconfig] = '/etc/puppetlabs/puppet/device.conf'
           facts[:puppet_settings_confdir]      = '/etc/puppetlabs'
@@ -50,12 +52,79 @@ describe 'nexus', type: :class do
         it { is_expected.to contain_class('nexus::package') }
         it { is_expected.to contain_class('nexus::config') }
         it { is_expected.to contain_class('nexus::config::properties') }
+        it { is_expected.to contain_class('nexus::config::vmoptions').that_notifies('Class[nexus::service]') }
         it { is_expected.to contain_class('nexus::service') }
         it { is_expected.to contain_class('nexus::config::admin') }
+        it { is_expected.to contain_class('nexus::config::eula').that_requires('Class[nexus::config::admin]') }
+        it { is_expected.to contain_class('nexus::config::telemetry').that_requires('Class[nexus::config::eula]') }
+        it { is_expected.to contain_class('nexus::config::base_url').that_requires('Class[nexus::config::telemetry]') }
         it { is_expected.to contain_class('nexus::config::anonymous') }
         it { is_expected.to contain_class('nexus::config::default_repositories') }
         it { is_expected.to contain_class('nexus::config::device') }
         it { is_expected.to contain_class('nexus::config::email') }
+
+        context 'with a user whose role names a privilege on a repository' do
+          include ProviderHelpers
+
+          let(:pre_condition) do
+            <<~PUPPET
+              nexus::resource::repository::raw::hosted { 'files': }
+              nexus_privilege { 'files-read': type => 'repository-view', format => 'raw', repository => 'files', actions => ['read'] }
+              nexus_role { 'reader': privileges => ['files-read'] }
+              nexus_user { 'ci': password => 'x', first_name => 'CI', last_name => 'P', email_address => 'ci@example.com', roles => ['reader'] }
+            PUPPET
+          end
+
+          it { is_expected.to compile }
+          it { is_expected.to contain_nexus_user('ci').that_requires('Class[nexus::config::admin]') }
+          it { is_expected.to contain_nexus_role('reader').that_requires('Class[nexus::config::admin]') }
+          it { is_expected.to contain_class('nexus::config::admin').that_requires('Class[nexus::service]') }
+        end
+
+        context 'with a blobstore declared without ensure and a secrets key' do
+          include ProviderHelpers
+
+          let(:pre_condition) { "nexus_blobstore { 'files': type => 'file', attributes => { 'path' => 'files' } }" }
+          let(:post_condition) { "class { 'nexus::config::secrets': key => 'c2VjcmV0', key_id => 'key-2026' }" }
+
+          it { is_expected.to compile }
+          it { is_expected.to contain_nexus_blobstore('files').that_requires('Class[nexus::config::admin]') }
+          it { is_expected.to contain_nexus_secrets_key('key-2026').that_comes_before('Class[nexus::config::admin]') }
+          it { is_expected.to contain_nexus_secrets_key('key-2026').that_requires('Class[nexus::config::device]') }
+        end
+
+        context 'with the admin password' do
+          include ProviderHelpers
+
+          let(:params) { { 'version' => '3.37.3-02', 'purge_default_repositories' => true } }
+          let(:pre_condition) { "class { 'nexus::config::admin': password => Sensitive('admin-secret') }" }
+          let(:credentials) { catalogue.resource('File', '/etc/puppetlabs/puppet/devices/localhost_nexus_rest_api.conf') }
+
+          it 'writes the credentials file of the device itself, Sensitive and never shown' do
+            expect(credentials[:mode]).to eq('0600')
+            expect(credentials[:show_diff]).to be(false)
+            expect(credentials.sensitive_parameters).to include(:content)
+            expect(JSON.parse(credentials[:content])).to include('username' => 'admin', 'password' => 'admin-secret')
+          end
+
+          it 'writes device.conf before the admin user, the first rest api read' do
+            is_expected.to contain_concat('/etc/puppetlabs/puppet/device.conf').that_comes_before('Class[nexus::config::admin]')
+          end
+
+          context 'with the previous password, for the run that changes it' do
+            let(:pre_condition) { "class { 'nexus::config::admin': password => Sensitive('new-secret'), previous_password => Sensitive('admin-secret') }" }
+
+            it 'writes both' do
+              expect(JSON.parse(credentials[:content])).to include('password' => 'new-secret', 'previous_password' => 'admin-secret')
+            end
+          end
+
+          it 'gives device_manager its url only, so that no parameter holds the password in clear' do
+            is_expected.to contain_device_manager('localhost_nexus_rest_api').with(
+              type: 'nexus_rest_api', url: 'file:///etc/puppetlabs/puppet/devices/localhost_nexus_rest_api.conf', credentials: {},
+            )
+          end
+        end
       end
 
       context 'with a version set' do
