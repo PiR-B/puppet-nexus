@@ -27,19 +27,42 @@ class nexus::package {
       $download_url = "${nexus::download_site}/${nexus_archive}"
       $dl_file      = "${nexus::download_folder}/${nexus_archive}"
       $install_dir  = "${nexus::install_root}/nexus-${nexus::version}"
+      $staging_dir  = "${nexus::install_root}/.staging-${nexus::version}"
 
       extlib::mkdir_p($nexus::install_root)
 
-      archive { $dl_file:
+      # The archive is extracted into a staging directory on the same filesystem, then the new
+      # version is moved into place. An extraction that fails halfway (like on a full disk) leaves
+      # no install_dir behind: the next run extracts again instead of starting Nexus on a broken
+      # install. Each resource checks install_dir: a version already installed changes nothing.
+      exec { "nexus-${nexus::version} staging":
+        command  => "rm -rf '${staging_dir}' && mkdir -p '${staging_dir}'",
+        path     => ['/usr/bin', '/bin', '/usr/sbin', '/sbin'],
+        provider => 'shell',
+        creates  => $install_dir,
+      }
+      -> archive { $dl_file:
         source        => $download_url,
         extract       => true,
-        extract_path  => $nexus::install_root,
+        extract_path  => $staging_dir,
         checksum_url  => "${download_url}.sha1",
         checksum_type => 'sha1',
         proxy_server  => $nexus::download_proxy,
         creates       => $install_dir,
         user          => 'root',
         group         => 'root',
+      }
+      # The work directory of the archive is copied over the install root, as the extraction into
+      # it did before, then the version directory is renamed into place.
+      -> exec { "nexus-${nexus::version} install":
+        command  => [
+          "if [ -d '${staging_dir}/sonatype-work' ]; then cp -a '${staging_dir}/sonatype-work' '${nexus::install_root}/'; fi",
+          "mv '${staging_dir}/nexus-${nexus::version}' '${install_dir}'",
+          "{ rm -rf '${staging_dir}' || true; }",
+        ].join(' && '),
+        path     => ['/usr/bin', '/bin', '/usr/sbin', '/sbin'],
+        provider => 'shell',
+        creates  => $install_dir,
       }
 
       # Prevent "Couldn't flush user prefs" error - https://issues.sonatype.org/browse/NEXUS-3671
@@ -63,6 +86,7 @@ class nexus::package {
           ],
           require => [
             Archive[$dl_file],
+            Exec["nexus-${nexus::version} install"],
           ],
           before  => [
             Class['nexus::service'],
@@ -83,7 +107,7 @@ class nexus::package {
           ensure  => directory,
           owner   => $nexus::user,
           group   => $nexus::group,
-          require => Archive[$dl_file],
+          require => Exec["nexus-${nexus::version} install"],
         }
       }
     }
