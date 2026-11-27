@@ -1,26 +1,21 @@
 # frozen_string_literal: true
 
 require 'puppet/resource_api/simple_provider'
-require 'puppet/util/network_device/config'
+require_relative '../../../puppet_x/nexus/device'
 
 # Implementation for the nexus_blobstore type using the Resource API.
 class Puppet::Provider::NexusBlobstore::NexusBlobstore < Puppet::ResourceApi::SimpleProvider
-  # Init connection to the rest api
-  def initialize
-    super
-    local_device = Puppet::Util::NetworkDevice::Config.devices['localhost_nexus_rest_api']
-    config_file = local_device['url'] unless local_device.nil?
-    Puppet::ResourceApi::Transport.inject_device('nexus_rest_api', config_file) unless File.exist?(config_file)
-  end
+  # The connection to the rest api is set up at the first read or change
+  prepend PuppetX::Nexus::Device
 
   # Return requested blobstores as resources
   def get(context, names = nil)
     res = context.transport.get_request(context, 'blobstores')
 
-    context.err(res.body) unless res.success?
+    raise Puppet::ResourceError, res.body unless res.success?
 
     Puppet::Util::Json.load(res.body).map { |blobstore|
-      next unless names.include?(blobstore['name'])
+      next unless names.nil? || names.empty? || names.include?(blobstore['name'])
 
       type = blobstore['type'].downcase # API returns 'File' instead of 'file'
       res = context.transport.get_request(context, "blobstores/#{type}/#{blobstore['name']}")
@@ -39,25 +34,25 @@ class Puppet::Provider::NexusBlobstore::NexusBlobstore < Puppet::ResourceApi::Si
 
   # Create blobstores not yet existing in nexus repository manager
   def create(context, name, should)
-    attributes = should[:attributes]
-    attributes[:name] = name
+    attributes = with_secrets(should)
+    attributes['name'] = name
     res = context.transport.post_request(context, "blobstores/#{should[:type]}", attributes)
 
-    context.err(res.body) unless res.success?
+    raise Puppet::ResourceError, res.body unless res.success?
   end
 
   # Update blobstore settings on existing blobstore
   def update(context, name, should)
-    res = context.transport.put_request(context, "blobstores/#{should[:type]}/#{name}", should[:attributes])
+    res = context.transport.put_request(context, "blobstores/#{should[:type]}/#{name}", with_secrets(should))
 
-    context.err(res.body) unless res.success?
+    raise Puppet::ResourceError, res.body unless res.success?
   end
 
   # Delete blobstore which is set to absent
   def delete(context, name)
     res = context.transport.delete_request(context, "blobstores/#{name}")
 
-    context.err(res.body) unless res.success?
+    raise Puppet::ResourceError, res.body unless res.success?
   end
 
   def canonicalize(_context, resources)
@@ -66,34 +61,50 @@ class Puppet::Provider::NexusBlobstore::NexusBlobstore < Puppet::ResourceApi::Si
     end
   end
 
-  def insync?(context, name, property_name, is_hash, should_hash)
-    context.debug("Checking whether #{property_name} is out of sync")
+  # Compare only what the manifest sets: a field the rest api does not return (a credential like
+  # an S3 secret access key or an Azure account key) is skipped. Every other property gets the
+  # default comparison (nil), ensure included.
+  def insync?(context, _name, property_name, is_hash, should_hash)
+    # Nexus does not return the secrets
+    return true if property_name == :secrets
+    return nil unless property_name == :attributes
 
-    case name
-    when :attributes
-      is_attrs = deep_sort(is_hash[:attributes])
-      should_attrs = deep_sort(should_hash[:attributes])
-
-      # Strip out known credentials first (if they're set), since Nexus doesn't return those
-      stripped_keys = [
-        [:bucketConfiguration, :bucketSecurity, :secretAccessKey],
-      ]
-
-      stripped_keys.each do |path|
-        is_attrs = deep_delete(is_attrs, path)
-        should_attrs = deep_delete(should_attrs, path)
-      end
-
-      is_attrs == should_attrs
-    else
-      is_hash[name] == should_hash[name]
-    end
+    context.debug('Checking whether attributes are out of sync')
+    is_attrs = stringify_keys(is_hash[:attributes])
+    should_attrs = stringify_keys(should_hash[:attributes])
+    should_attrs = should_attrs.merge('path' => is_attrs['path']) if same_path?(is_attrs, should_attrs)
+    subset?(should_attrs, is_attrs)
   end
 
-  def deep_delete(hash, *keys)
-    *parents, last = keys
-    parent = hash.dig(*parents)
-    parent.delete(last) if parent.is_a?(Hash)
+  def subset?(should, is)
+    return should == is unless should.is_a?(Hash)
+    return false unless is.is_a?(Hash)
+
+    should.all? { |key, value| !is.key?(key) || subset?(value, is[key]) }
+  end
+
+  # Nexus returns the path of a file blobstore inside its own blobs directory relative to
+  # that directory: '/data/blobs/name' given in the manifest is returned as 'name'. The data
+  # directory is not known here, so any absolute path ending in /blobs/name matches 'name'.
+  def same_path?(is_attrs, should_attrs)
+    return false unless is_attrs.is_a?(Hash) && should_attrs.is_a?(Hash)
+
+    is_path = is_attrs['path']
+    should_path = should_attrs['path']
+    return false unless is_path.is_a?(String) && should_path.is_a?(String)
+
+    !is_path.start_with?('/') && should_path.end_with?("/blobs/#{is_path}")
+  end
+
+  def stringify_keys(obj)
+    case obj
+    when Hash
+      obj.each_with_object({}) { |(key, value), result| result[key.to_s] = stringify_keys(value) }
+    when Array
+      obj.map { |e| stringify_keys(e) }
+    else
+      obj
+    end
   end
 
   def deep_sort(obj)
@@ -106,6 +117,21 @@ class Puppet::Provider::NexusBlobstore::NexusBlobstore < Puppet::ResourceApi::Si
       obj.map { |e| deep_sort(e) }
     else
       obj
+    end
+  end
+
+  private
+
+  # The attributes, with the secrets merged into them (nested hashes too)
+  def with_secrets(should)
+    secrets = should[:secrets].respond_to?(:unwrap) ? should[:secrets].unwrap : should[:secrets]
+    attributes = stringify_keys(should[:attributes])
+    secrets.nil? ? attributes : deep_merge(attributes, stringify_keys(secrets))
+  end
+
+  def deep_merge(attributes, secrets)
+    attributes.merge(secrets) do |_key, value, secret|
+      (value.is_a?(Hash) && secret.is_a?(Hash)) ? deep_merge(value, secret) : secret
     end
   end
 end
