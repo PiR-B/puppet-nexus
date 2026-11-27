@@ -24,15 +24,16 @@ class Puppet::Provider::NexusSetting::NexusSetting < Puppet::ResourceApi::Simple
     end
   end
 
-  # The secrets are never returned by Nexus: they are always in sync. The unordered lists are
-  # compared in any order. Every other property gets the default comparison (nil).
+  # The secrets are never returned by Nexus: they are always in sync. In the attributes, an empty
+  # string equals null (older Nexus versions return an unset text as '', newer ones as null), and
+  # the unordered lists are compared in any order. Every other property gets the default
+  # comparison (nil).
   def insync?(_context, _name, property_name, is_hash, should_hash)
     return true if property_name == :secrets
+    return nil unless property_name == :attributes && should_hash[:attributes].is_a?(Hash)
 
     unordered = should_hash[:unordered] || []
-    return nil unless property_name == :attributes && !unordered.empty? && should_hash[:attributes].is_a?(Hash)
-
-    sorted(is_hash[:attributes], unordered) == sorted(should_hash[:attributes], unordered)
+    normalized(is_hash[:attributes], unordered) == normalized(should_hash[:attributes], unordered)
   end
 
   # Creation - not supported
@@ -61,9 +62,15 @@ class Puppet::Provider::NexusSetting::NexusSetting < Puppet::ResourceApi::Simple
     end
   end
 
-  def sorted(attributes, keys)
+  # The attributes as compared: '' read as nil at any depth, the unordered lists (top level) sorted
+  def normalized(attributes, keys)
     return attributes unless attributes.is_a?(Hash)
 
-    attributes.to_h { |key, value| [key, (keys.include?(key) && value.is_a?(Array)) ? value.sort_by(&:to_s) : value] }
+    attributes.to_h do |key, value|
+      value = nil if value == ''
+      value = value.sort_by(&:to_s) if keys.include?(key) && value.is_a?(Array)
+      value = normalized(value, []) if value.is_a?(Hash)
+      [key, value]
+    end
   end
 end
