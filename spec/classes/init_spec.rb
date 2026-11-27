@@ -205,7 +205,7 @@ describe 'nexus', type: :class do
           is_expected.to contain_archive('/opt/sonatype/nexus-3.37.3-02-unix.tar.gz').with(
             'creates'      => '/opt/sonatype/nexus-3.37.3-02',
             'extract'      => true,
-            'extract_path' => '/opt/sonatype',
+            'extract_path' => '/opt/sonatype/.staging-3.37.3-02',
             'source'       => 'https://download.sonatype.com/nexus/3/nexus-3.37.3-02-unix.tar.gz',
           )
           is_expected.to contain_file('/opt/sonatype').with(
@@ -221,6 +221,33 @@ describe 'nexus', type: :class do
           )
         }
 
+        it 'extracts into a staging directory, then moves the version into place' do
+          is_expected.to contain_exec('nexus-3.37.3-02 staging').with(
+            'command'  => "rm -rf '/opt/sonatype/.staging-3.37.3-02' && mkdir -p '/opt/sonatype/.staging-3.37.3-02'",
+            'provider' => 'shell',
+            'creates'  => '/opt/sonatype/nexus-3.37.3-02',
+          ).that_comes_before('Archive[/opt/sonatype/nexus-3.37.3-02-unix.tar.gz]')
+          is_expected.to contain_exec('nexus-3.37.3-02 install').with(
+            'command'  => [
+              "if [ -d '/opt/sonatype/.staging-3.37.3-02/sonatype-work' ]; then cp -a '/opt/sonatype/.staging-3.37.3-02/sonatype-work' '/opt/sonatype/'; fi",
+              "mv '/opt/sonatype/.staging-3.37.3-02/nexus-3.37.3-02' '/opt/sonatype/nexus-3.37.3-02'",
+              "{ rm -rf '/opt/sonatype/.staging-3.37.3-02' || true; }",
+            ].join(' && '),
+            'provider' => 'shell',
+            'creates'  => '/opt/sonatype/nexus-3.37.3-02',
+          ).that_requires('Archive[/opt/sonatype/nexus-3.37.3-02-unix.tar.gz]')
+        end
+
+        it 'purges the previous versions once the new one is in place, before the service' do
+          is_expected.to contain_file('/opt/sonatype')
+            .that_requires('Exec[nexus-3.37.3-02 install]')
+            .that_comes_before('Class[nexus::service]')
+        end
+
+        it 'restarts the service when a new version is installed' do
+          is_expected.to contain_exec('nexus-3.37.3-02 install').that_notifies('Class[nexus::service]')
+        end
+
         it 'manages the service' do
           is_expected.to contain_file('/lib/systemd/system/nexus.service')
           is_expected.to contain_service('nexus').with(
@@ -234,7 +261,7 @@ describe 'nexus', type: :class do
             'ensure'  => 'directory',
             'owner'   => 'nexus',
             'group'   => 'nexus',
-            'require' => 'Archive[/opt/sonatype/nexus-3.37.3-02-unix.tar.gz]',
+            'require' => 'Exec[nexus-3.37.3-02 install]',
           }
 
           is_expected.to contain_file('/opt/sonatype/sonatype-work/nexus3').with(permission)
