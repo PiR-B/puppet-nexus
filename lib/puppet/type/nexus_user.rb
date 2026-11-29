@@ -19,6 +19,21 @@ Puppet::ResourceApi.register_type(
           roles         => ['nx-admin'],
         }
         ```
+
+        The password, the names and the email address are needed to create a user only. On an existing
+        user, the names, the email address, the status and the password a manifest leaves out keep what
+        Nexus has (the roles still default to nx-anonymous). A user is removed by its name alone.
+
+        ```puppet
+        # the built-in anonymous user (nobody logs in as it): its roles only
+        nexus_user { 'anonymous':
+          roles => ['anonymous-public-read'],
+        }
+
+        nexus_user { 'old.user':
+          ensure => absent,
+        }
+        ```
   EOS
   features: ['canonicalize', 'custom_insync'],
   # Nexus refuses a user with a role that does not exist
@@ -37,21 +52,21 @@ Puppet::ResourceApi.register_type(
       behaviour: :namevar
     },
     password: {
-      type: 'Variant[String[1], Sensitive[String[1]]]',
-      desc: 'The password of the user. Nexus does not return it: it is compared by logging in with it.',
+      type: 'Optional[Variant[String[1], Sensitive[String[1]]]]',
+      desc: 'The password of the user, required to create one; left out, an existing user keeps its own. Nexus does not return it: it is compared by logging in with it, for an active user only.',
       sensitive: true
     },
     first_name: {
-      type: 'String',
-      desc: 'The first name of the user.'
+      type: 'Optional[String]',
+      desc: 'The first name of the user, required to create one.'
     },
     last_name: {
-      type: 'String',
-      desc: 'The last name of the user.'
+      type: 'Optional[String]',
+      desc: 'The last name of the user, required to create one.'
     },
     email_address: {
-      type: 'String',
-      desc: 'The email address of the user.'
+      type: 'Optional[String]',
+      desc: 'The email address of the user, required to create one.'
     },
     source: {
       type: 'String',
@@ -59,9 +74,8 @@ Puppet::ResourceApi.register_type(
       default: 'default'
     },
     status: {
-      type: 'Enum[active,disabled,changepassword]',
-      desc: 'The user status.',
-      default: 'active'
+      type: 'Optional[Enum[active,disabled,changepassword]]',
+      desc: 'The user status. A new user left without one is active; an existing one keeps the status it has.'
     },
     read_only: {
       type: 'Boolean',

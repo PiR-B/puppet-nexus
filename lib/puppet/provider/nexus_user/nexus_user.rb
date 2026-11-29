@@ -8,12 +8,13 @@ class Puppet::Provider::NexusUser::NexusUser < Puppet::ResourceApi::SimpleProvid
   # The connection to the rest api is set up at the first read or change
   prepend PuppetX::Nexus::Device
 
-  # Nexus does not return the password: it is in sync when the user can log in with it. A user who
-  # cannot log in (disabled, locked, or to change the password) is not compared. The change is
-  # reported without the value. Every other property gets the default comparison (nil).
-  def insync?(context, name, property_name, _is_hash, should_hash)
+  # Nexus does not return the password: it is in sync when the user can log in with it. A password
+  # left out is not managed, and a user who cannot log in (disabled, locked, or to change the
+  # password, as the manifest or else Nexus says) is not compared. The change is reported without
+  # the value. Every other property gets the default comparison (nil).
+  def insync?(context, name, property_name, is_hash, should_hash)
     return nil unless property_name == :password
-    return true unless active?(should_hash)
+    return true if should_hash[:password].nil? || !active?(should_hash, is_hash)
 
     context.debug("Checking whether #{property_name} is out of sync")
     login?(context, name, should_hash[:password]) || [false, 'password changed']
@@ -60,19 +61,33 @@ class Puppet::Provider::NexusUser::NexusUser < Puppet::ResourceApi::SimpleProvid
     end
   end
 
-  # Creates new user if they not exist yet
-  def create(context, _name, should)
-    res = context.transport.post_request(context, 'security/users', keys_to_camelcase(should.merge(password: unwrap(should[:password]))))
+  # The user as Nexus has it, for update: the attributes a manifest leaves out keep their value
+  def set(context, changes)
+    @current = changes.transform_values { |change| change[:is] }
+    super
+  end
+
+  # Creates new user if they not exist yet: Nexus needs the password, the names and the email address,
+  # and the status (active unless the manifest says otherwise)
+  def create(context, name, should)
+    missing = [:password, :first_name, :last_name, :email_address].select { |attribute| should[attribute].nil? }
+    raise Puppet::ResourceError, "nexus_user[#{name}]: #{missing.join(', ')} required to create the user" unless missing.empty?
+
+    user = should.compact.merge(password: unwrap(should[:password]), status: should[:status] || 'active')
+    res = context.transport.post_request(context, 'security/users', keys_to_camelcase(user))
 
     raise Puppet::ResourceError, res.body unless res.success?
   end
 
-  # Update already existing user: the rest api changes the password on its own endpoint
+  # Update already existing user: the rest api takes the whole user, so the attributes the manifest
+  # leaves out are sent as Nexus has them, and it changes the password on its own endpoint
   def update(context, name, should)
-    res = context.transport.put_request(context, "security/users/#{name}", keys_to_camelcase(should.reject { |key, _| key == :password }))
+    current = ((@current || {})[name] || {}).reject { |key, _| [:ensure, :read_only].include?(key) }
+    user = current.merge(should.compact)
+    res = context.transport.put_request(context, "security/users/#{name}", keys_to_camelcase(user.reject { |key, _| key == :password }))
     raise Puppet::ResourceError, res.body unless res.success?
 
-    return if should[:password].nil? || !active?(should) || login?(context, name, should[:password])
+    return if user[:password].nil? || !active?(user) || login?(context, name, user[:password])
 
     res = context.transport.put_request_text(context, "security/users/#{name}/change-password", unwrap(should[:password]))
     raise Puppet::ResourceError, res.body unless res.success?
@@ -87,8 +102,9 @@ class Puppet::Provider::NexusUser::NexusUser < Puppet::ResourceApi::SimpleProvid
 
   private
 
-  def active?(should)
-    (should[:status] || 'active').to_s == 'active'
+  # Whether the user can log in: the status of the manifest, else the one Nexus has
+  def active?(should, current = {})
+    (should[:status] || (current || {})[:status] || 'active').to_s == 'active'
   end
 
   def unwrap(password)
