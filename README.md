@@ -263,8 +263,10 @@ A role combines privileges. Next to the built-in privileges, `nexus_privilege` m
 the actions on one repository, on the content a `nexus_content_selector` picks in it, or on a part
 of Nexus like the metrics. Nexus refuses a privilege naming a repository or a content selector that
 does not exist, and a role naming a privilege or a role that does not exist: each is applied after
-the resources it names, and a content selector being removed is removed after the privileges.
-The privileges and the roles of a role are compared in any order.
+the resources it names, and a content selector being removed is removed after the privileges. A role
+naming the privileges Nexus creates with a repository (`nx-repository-view-<format>-<repository>-<action>`,
+`nx-repository-admin-...`) is applied after that `nexus_repository`, so the repository, the role and its
+users can be added in one run. The privileges and the roles of a role are compared in any order.
 
 ```puppet
   # A CI job may push and pull the images under team/ in one docker repository, nothing else
@@ -298,6 +300,33 @@ The privileges and the roles of a role are compared in any order.
     id         => 'metrics-reader',
     name       => 'metrics-reader',
     privileges => ['metrics-read'],
+  }
+```
+
+### What anonymous reads
+Anonymous requests run as the user `nexus::config::anonymous::user_id`, with its roles. To narrow what
+anonymous reads, keep the built-in `anonymous` user and give it other roles with
+`nexus::config::anonymous::roles`: only its roles are managed, with no password (nobody logs in as
+`anonymous`). Do not point `user_id` at another user: Nexus then refuses the anonymous Docker bearer
+tokens (401), so Docker's classic image store (overlay2), which asks for such a token before a pull,
+can no longer pull anonymously, even from a public proxy, while the clients that ask without a token
+(the containerd image store) still can.
+
+```yaml
+nexus::config::anonymous::enabled: true
+nexus::config::anonymous::roles:
+  - anonymous-public
+```
+
+```puppet
+  nexus_role { 'anonymous-public':
+    privileges => [
+      'nx-healthcheck-read',
+      'nx-search-read',
+      'nx-repository-view-docker-docker-hub-browse',
+      'nx-repository-view-docker-docker-hub-read',
+    ],
+    roles      => [],
   }
 ```
 
@@ -418,7 +447,9 @@ nexus::config::vmoptions::heap_max: '4g'
 
 ## Passwords
 Nexus returns no password. The password of an active `nexus_user` is compared by logging in with it, and
-set again when the login fails; the password of a disabled user is not compared. The bind password of a
+set again when the login fails; the password of a disabled user is not compared. A password is needed to
+create a user only: an existing user managed without one (like the built-in `anonymous`) keeps its password,
+and a user is removed by its name alone. The bind password of a
 `nexus_ldap_server`, the smtp password of `nexus::config::email`, the password of the http proxy and the
 password of a proxy repository's remote (`authentication`) are sent with every change but never compared:
 a new one is sent with the next change of another setting. The password of a `nexus_user` or of a
@@ -441,7 +472,7 @@ Puppet logs in with when `nexus::config` manages it, but `nexus_secrets_key`, wh
 user to wait for Nexus after a new key restarts it. Then each resource comes after what it names, as
 Nexus refuses a name that does not exist: a repository after its blobstore, routing rule, cleanup
 policies and group members; a privilege after its repository and content selector; a role after its
-privileges and roles; a user after its roles; a task after the repository or blobstore its properties
+privileges, roles and the repositories whose privileges it names; a user after its roles; a task after the repository or blobstore its properties
 name. What is removed goes the other way where Nexus refuses to remove what is in use: a blobstore, a
 routing rule, a cleanup policy or a content selector after the resources that used it, a compact task
 of `nexus::resource::blobstore::file` before its blobstore. No `require` is needed. The roles

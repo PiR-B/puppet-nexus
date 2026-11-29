@@ -378,7 +378,11 @@ Default value: `undef`
 
 ### <a name="nexus--config--anonymous"></a>`nexus::config::anonymous`
 
-Manage if anonymous user have access to nexus repository manager
+Anonymous requests run as the user `user_id`, with its roles: set `roles` to state what anonymous
+reads. Keep the built-in `anonymous` user and change its roles rather than pointing `user_id` at
+another user: Nexus then refuses the anonymous Docker bearer tokens (401). Docker's classic image
+store (overlay2) asks for such a token before every pull, so it can no longer pull anonymously, even
+from a public proxy, while the clients that ask without a token (the containerd image store) still can.
 
 #### Examples
 
@@ -388,6 +392,25 @@ Manage if anonymous user have access to nexus repository manager
 include nexus::config::anonymous
 ```
 
+##### Anonymous reads the Docker Hub proxy only
+
+```puppet
+nexus_role { 'anonymous-public':
+  privileges => [
+    'nx-healthcheck-read',
+    'nx-search-read',
+    'nx-repository-view-docker-docker-hub-browse',
+    'nx-repository-view-docker-docker-hub-read',
+  ],
+  roles      => [],
+}
+
+class { 'nexus::config::anonymous':
+  enabled => true,
+  roles   => ['anonymous-public'],
+}
+```
+
 #### Parameters
 
 The following parameters are available in the `nexus::config::anonymous` class:
@@ -395,6 +418,7 @@ The following parameters are available in the `nexus::config::anonymous` class:
 * [`enabled`](#-nexus--config--anonymous--enabled)
 * [`user_id`](#-nexus--config--anonymous--user_id)
 * [`realm_name`](#-nexus--config--anonymous--realm_name)
+* [`roles`](#-nexus--config--anonymous--roles)
 
 ##### <a name="-nexus--config--anonymous--enabled"></a>`enabled`
 
@@ -408,7 +432,7 @@ Default value: `false`
 
 Data type: `String[1]`
 
-The nexus repository manager user id/name used to determine access.
+The nexus repository manager user id/name used to determine access. Keep `anonymous` (see above).
 
 Default value: `'anonymous'`
 
@@ -419,6 +443,18 @@ Data type: `String[1]`
 Realm name used for anonymous user.
 
 Default value: `'NexusAuthorizingRealm'`
+
+##### <a name="-nexus--config--anonymous--roles"></a>`roles`
+
+Data type: `Optional[Array[String[1]]]`
+
+The roles of the user `user_id`, which must exist (the built-in `anonymous` does). Only its roles
+are managed: its names, email address, status and password stay as they are, and no password is
+needed (nobody logs in as `anonymous`). The nexus_role resources of the catalog it names are
+applied before. Left out, the user is not managed. Do not set it when the catalog declares a
+nexus_user for `user_id` already (a duplicate declaration): give that one the roles.
+
+Default value: `undef`
 
 ### <a name="nexus--config--base_url"></a>`nexus::config::base_url`
 
@@ -4137,7 +4173,18 @@ nexus_role { 'reader':
 ```
 
 The privileges and the roles are compared in any order. The nexus_privilege and nexus_role
-resources a role names are applied before it.
+resources a role names are applied before it, and so is the nexus_repository whose own
+privileges it names (nx-repository-view-<format>-<repository>-<action>, nx-repository-admin-...),
+which Nexus creates with the repository:
+
+```puppet
+nexus::resource::repository::docker::hosted { 'docker-team': }
+
+nexus_role { 'docker-team-write':
+  privileges => ['nx-repository-view-docker-docker-team-read', 'nx-repository-view-docker-docker-team-edit'],
+  roles      => [],
+}
+```
 
 #### Properties
 
@@ -4633,15 +4680,30 @@ nexus_user { 'user.name':
 }
 ```
 
+The password, the names and the email address are needed to create a user only. On an existing
+user, the names, the email address, the status and the password a manifest leaves out keep what
+Nexus has (the roles still default to nx-anonymous). A user is removed by its name alone.
+
+```puppet
+# the built-in anonymous user (nobody logs in as it): its roles only
+nexus_user { 'anonymous':
+  roles => ['anonymous-public-read'],
+}
+
+nexus_user { 'old.user':
+  ensure => absent,
+}
+```
+
 #### Properties
 
 The following properties are available in the `nexus_user` type.
 
 ##### `email_address`
 
-Data type: `String`
+Data type: `Optional[String]`
 
-The email address of the user.
+The email address of the user, required to create one.
 
 ##### `ensure`
 
@@ -4659,21 +4721,21 @@ The external assigned roles to the user.
 
 ##### `first_name`
 
-Data type: `String`
+Data type: `Optional[String]`
 
-The first name of the user.
+The first name of the user, required to create one.
 
 ##### `last_name`
 
-Data type: `String`
+Data type: `Optional[String]`
 
-The last name of the user.
+The last name of the user, required to create one.
 
 ##### `password`
 
-Data type: `Variant[String[1], Sensitive[String[1]]]`
+Data type: `Optional[Variant[String[1], Sensitive[String[1]]]]`
 
-The password of the user. Nexus does not return it: it is compared by logging in with it.
+The password of the user, required to create one; left out, an existing user keeps its own. Nexus does not return it: it is compared by logging in with it, for an active user only.
 
 ##### `read_only`
 
@@ -4699,11 +4761,9 @@ Default value: `default`
 
 ##### `status`
 
-Data type: `Enum[active,disabled,changepassword]`
+Data type: `Optional[Enum[active,disabled,changepassword]]`
 
-The user status.
-
-Default value: `active`
+The user status. A new user left without one is active; an existing one keeps the status it has.
 
 #### Parameters
 
