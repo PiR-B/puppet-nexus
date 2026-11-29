@@ -38,6 +38,14 @@ describe 'nexus::config::anonymous' do
     end
   end
 
+  context 'with no role' do
+    let(:params) { { enabled: true, roles: [] } }
+
+    it 'refuses to manage the user with no role' do
+      is_expected.to compile.and_raise_error(%r{parameter 'roles' expects size to be at least 1, got 0})
+    end
+  end
+
   context 'with another user' do
     let(:params) { { user_id: 'anon-public', roles: ['anon-public'] } }
 

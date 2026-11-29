@@ -16,9 +16,9 @@
 #   The roles of the user `user_id`, which must exist (the built-in `anonymous` does). Only its roles
 #   are managed: its names, email address, status and password stay as they are, and no password is
 #   needed (nobody logs in as `anonymous`). The nexus_role resources of the catalog it names are
-#   applied before. Left out, the user is not managed. Do not set it when the catalog declares a
-#   nexus_user for `user_id` already (a duplicate declaration): give that one the roles. The user is
-#   not contained in Class['nexus'], so its roles may be applied after that class.
+#   applied before. At least one role; left out, the user is not managed. Do not set it when the
+#   catalog declares a nexus_user for `user_id` already (a duplicate declaration): give that one the
+#   roles. The user is not contained in Class['nexus'], so its roles may be applied after that class.
 #
 # @example
 #   include nexus::config::anonymous
@@ -43,7 +43,7 @@ class nexus::config::anonymous (
   Boolean $enabled = false,
   String[1] $user_id = 'anonymous',
   String[1] $realm_name = 'NexusAuthorizingRealm',
-  Optional[Array[String[1]]] $roles = undef,
+  Optional[Array[String[1], 1]] $roles = undef,
 ) {
   nexus_setting { 'security/anonymous':
     attributes => {
