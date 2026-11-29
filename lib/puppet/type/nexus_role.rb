@@ -16,7 +16,18 @@ Puppet::ResourceApi.register_type(
         ```
 
         The privileges and the roles are compared in any order. The nexus_privilege and nexus_role
-        resources a role names are applied before it.
+        resources a role names are applied before it, and so is the nexus_repository whose own
+        privileges it names (nx-repository-view-<format>-<repository>-<action>, nx-repository-admin-...),
+        which Nexus creates with the repository:
+
+        ```puppet
+        nexus::resource::repository::docker::hosted { 'docker-team': }
+
+        nexus_role { 'docker-team-write':
+          privileges => ['nx-repository-view-docker-docker-team-read', 'nx-repository-view-docker-docker-team-edit'],
+          roles      => [],
+        }
+        ```
   EOS
   features: ['canonicalize'],
   # Nexus refuses a role naming a privilege or a role that does not exist
@@ -61,3 +72,35 @@ Puppet::ResourceApi.register_type(
     }
   },
 )
+
+# Nexus creates the privileges of a repository with it (nx-repository-view-<format>-<repository>-<action>,
+# nx-repository-admin-...) and refuses a role naming one that does not exist yet: a present role is
+# applied after the present nexus_repository resources of the catalog whose privileges it names. The
+# format and the repository may both contain dashes, so each repository of the catalog is matched with
+# its own format (the privileges of a maven repository say maven2); a wildcard (nx-repository-view-*-*-read)
+# names none. Nothing requires a repository after a role, so this makes no cycle.
+Puppet::Type.type(:nexus_role).instance_eval do
+  privilege_formats = { 'maven' => 'maven2' }.freeze
+
+  autorequire(:nexus_repository) do
+    next [] if self[:ensure].to_s == 'absent'
+
+    # "<format>-<repository>" of each repository privilege the role names
+    scopes = [self[:privileges]].flatten.compact.filter_map do |privilege|
+      privilege.to_s[%r{\Anx-repository-(?:view|admin)-(.+)-[^-]+\z}, 1]
+    end
+    next [] if scopes.empty?
+
+    catalog.resources.select { |resource|
+      next false unless resource.type == :nexus_repository && resource[:ensure].to_s != 'absent'
+
+      format = resource[:format]&.to_s
+      formats = [format, privilege_formats[format]].compact
+      scopes.any? do |scope|
+        prefix = scope.delete_suffix("-#{resource[:name]}")
+        # a repository without a format (not valid for a present one) matches any format
+        prefix != scope && !prefix.empty? && (formats.empty? || formats.include?(prefix))
+      end
+    }.map(&:title)
+  end
+end

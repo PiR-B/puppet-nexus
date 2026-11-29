@@ -56,6 +56,63 @@ describe 'nexus resource relationships' do
     expect(required_by(role)).to contain_exactly('Nexus_privilege[team-push]', 'Nexus_role[monitoring]')
   end
 
+  describe 'a role naming the privileges of a repository' do
+    def role(privileges, state: 'present')
+      add(:nexus_role, 'team', ensure: state, privileges: privileges, roles: [])
+    end
+
+    def hosted(title, format, state: 'present')
+      add(:nexus_repository, title, ensure: state, format: format, type: 'hosted', attributes: {})
+    end
+
+    it 'is applied after the repository, whose privileges Nexus creates with it' do
+      hosted('docker-gmd', 'docker')
+      hosted('files', 'raw')
+      team = role(['nx-repository-view-docker-docker-gmd-edit', 'nx-repository-view-docker-docker-gmd-read', 'nx-metrics-all'])
+      expect(required_by(team)).to contain_exactly('Nexus_repository[docker-gmd]')
+    end
+
+    it 'reads the format and the repository of each repository of the catalog, dashes in either' do
+      hosted('docker-gmd', 'docker')
+      hosted('gmd', 'docker')
+      hosted('docker', 'docker')
+      hosted('ubuntu-noble', 'apt')
+      team = role(['nx-repository-view-docker-docker-gmd-edit', 'nx-repository-admin-apt-ubuntu-noble-*'])
+      expect(required_by(team)).to contain_exactly('Nexus_repository[docker-gmd]', 'Nexus_repository[ubuntu-noble]')
+    end
+
+    it 'takes the format of the privileges, maven2 for a maven repository' do
+      hosted('maven-releases', 'maven')
+      hosted('releases', 'raw')
+      team = role(['nx-repository-view-maven2-maven-releases-browse', 'nx-repository-view-raw-releases-read'])
+      expect(required_by(team)).to contain_exactly('Nexus_repository[maven-releases]', 'Nexus_repository[releases]')
+    end
+
+    it 'names no repository with a wildcard, another format or another kind of privilege' do
+      hosted('files', 'raw')
+      team = role(['nx-repository-view-*-*-read', 'nx-repository-view-raw-*-browse', 'nx-repository-view-docker-files-read', 'nx-files-read', 'files'])
+      expect(required_by(team)).to be_empty
+    end
+
+    it 'gives a role being removed no requirement' do
+      hosted('files', 'raw')
+      expect(required_by(role(['nx-repository-view-raw-files-read'], state: 'absent'))).to be_empty
+    end
+
+    it 'does not wait for a repository being removed' do
+      hosted('old-files', 'raw', state: 'absent')
+      expect(required_by(role(['nx-repository-view-raw-old-files-read']))).to be_empty
+    end
+
+    it 'applies the user of that role after it, so the repository, the role and the user in one run' do
+      hosted('docker-gmd', 'docker')
+      team = role(['nx-repository-view-docker-docker-gmd-edit'])
+      user = add(:nexus_user, 'gmd-ci', roles: ['team'])
+      expect(required_by(user)).to contain_exactly('Nexus_role[team]')
+      expect(required_by(team)).to contain_exactly('Nexus_repository[docker-gmd]')
+    end
+  end
+
   describe 'repositories' do
     def repository(title, attributes, state: 'present')
       add(:nexus_repository, title, ensure: state, format: 'raw', type: 'proxy', attributes: attributes)

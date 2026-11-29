@@ -107,7 +107,8 @@ class nexus (
 
   # The rest api resources wait for Nexus, and for the admin user whose password they log in with
   # when nexus::config manages it. The other users come after their roles (see nexus_user), which
-  # come after their privileges and the repositories these name. When nexus::config manages the
+  # come after their privileges and the repositories these name, and after the repositories whose own
+  # privileges (nx-repository-view-<format>-<repository>-...) they name. When nexus::config manages the
   # admin user, nexus_secrets_key (which waits for Nexus after a new key restarts it) comes before.
   Class['nexus::service'] -> Nexus_secrets_key <| |>
   if $manage_config and $nexus::manage_api_resources {
