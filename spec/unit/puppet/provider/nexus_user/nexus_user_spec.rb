@@ -17,6 +17,7 @@ RSpec.describe Puppet::Provider::NexusUser::NexusUser do
   end
 
   before(:each) do
+    allow(transport).to receive(:get_request).with(context, 'security/users').and_return(response([]))
     allow(transport).to receive(:build_uri).with('status').and_return(URI('http://nexus.example.com/service/rest/v1/status'))
     allow(Puppet.runtime).to receive(:[]).and_call_original
     allow(Puppet.runtime).to receive(:[]).with(:http).and_return(http)
@@ -129,6 +130,34 @@ RSpec.describe Puppet::Provider::NexusUser::NexusUser do
                 read_only: false, roles: ['team'], external_roles: [] }
     expect(transport).to receive(:put_request).with(context, 'security/users/jdoe', hash_including(status: 'disabled', roles: ['team'])).and_return(response({}))
     provider.set(context, 'jdoe' => { is: current, should: { ensure: 'present', user_id: 'jdoe', source: 'default', status: 'disabled' } })
+  end
+
+  describe 'update called without set' do
+    let(:users) do
+      [{ 'userId' => 'jdoe', 'firstName' => 'J', 'lastName' => 'Doe', 'emailAddress' => 'jdoe@example.com', 'source' => 'default', 'status' => 'active',
+         'readOnly' => false, 'roles' => ['team'], 'externalRoles' => [] },
+       { 'userId' => 'jdoe', 'firstName' => 'Other', 'lastName' => 'Directory', 'emailAddress' => 'jdoe@example.net', 'source' => 'LDAP', 'status' => 'active',
+         'readOnly' => true, 'roles' => [], 'externalRoles' => ['staff'] }]
+    end
+
+    it 'reads the user of that source from Nexus, and sends the attributes the manifest leaves out as Nexus has them' do
+      expect(transport).to receive(:get_request).with(context, 'security/users').and_return(response(users))
+      expect(transport).to receive(:put_request).with(
+        context, 'security/users/jdoe',
+        { userId: 'jdoe', firstName: 'J', lastName: 'Doe', emailAddress: 'jdoe@example.com', source: 'default', status: 'disabled', roles: ['team'], externalRoles: [] }
+      ).and_return(response({}))
+      provider.update(context, 'jdoe', { user_id: 'jdoe', source: 'default', status: 'disabled' })
+    end
+
+    it 'reads Nexus again at the next update, not what an earlier set found' do
+      allow_set
+      allow(context).to receive(:updating).with('jdoe').and_yield
+      allow(transport).to receive(:put_request).and_return(response({}))
+      provider.set(context, 'jdoe' => { is: { ensure: 'present', user_id: 'jdoe', source: 'default', roles: ['old'] }, should: { ensure: 'present', user_id: 'jdoe', status: 'active' } })
+      expect(transport).to receive(:get_request).with(context, 'security/users').and_return(response(users))
+      expect(transport).to receive(:put_request).with(context, 'security/users/jdoe', hash_including(firstName: 'J', roles: ['team'])).and_return(response({}))
+      provider.update(context, 'jdoe', { user_id: 'jdoe', source: 'default', status: 'disabled' })
+    end
   end
 
   # SimpleProvider#set asks the type whether it is ensurable, and its namevars
