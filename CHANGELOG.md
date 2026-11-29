@@ -44,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `Nexus::Authentication` and `Nexus::Proxy` data types: credentials that may be given as a whole `Sensitive`
 - `compact_cron` in `nexus::resource::blobstore::file`: a "Compact blob store <name>" task on that schedule,
   removed before the blobstore
+- `roles` in `nexus::config::anonymous`: the roles of the anonymous user, so what anonymous reads (no password
+  needed); its documentation says why `user_id` should stay `anonymous` (Docker's classic image store)
 - README: upgrading Nexus, an LDAP example for directories with `memberOf` (like LLDAP), the Nexus versions tested
 
 ### Changed
@@ -55,7 +57,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (renamed by newer Nexus versions)
 - `npm::hosted` and `raw::hosted` send the write policy in upper case, as Nexus returns it, and accept it in upper case
 - `nexus_setting` accepts a list as attributes (like the active realms)
-- `nexus_role` is applied after the `nexus_privilege` and `nexus_role` resources it names
+- `nexus_role` is applied after the `nexus_privilege` and `nexus_role` resources it names, and after the
+  `nexus_repository` whose own privileges (`nx-repository-view-<format>-<repository>-<action>`, `nx-repository-admin-...`)
+  it names
+- `nexus_user` needs the password, the names and the email address to create a user only: an existing user is
+  managed without them (a password left out is not managed) and removed by its name alone. A status left out is no
+  longer forced to `active` on an existing user (a new one is still created active): set `status => 'active'` to
+  keep enforcing it. The password is not compared when Nexus has the user disabled and the manifest gives no status
+- `nexus::config` applies `nexus::config::anonymous` last (after `realms` and `email`), so that its user can wait
+  for roles that wait for repositories
 - `nexus_repository` is applied after the blobstore, the routing rule and the group members it names; a blobstore
   being removed is removed after the repositories
 - `nexus_user` is applied after the `nexus_role` resources it names; the users other than the managed admin no
