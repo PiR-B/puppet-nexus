@@ -15,5 +15,28 @@ describe 'nexus::config::anonymous' do
     it {
       is_expected.to contain_nexus_setting('security/anonymous').with('attributes' => attributes)
     }
+
+    it 'does not manage the anonymous user' do
+      is_expected.to have_nexus_user_resource_count(0)
+    end
+  end
+
+  context 'with the roles of the anonymous user' do
+    let(:params) { { enabled: true, roles: ['anonymous-public'] } }
+
+    it { is_expected.to compile.with_all_deps }
+
+    it 'manages its roles only: no password, names, email address nor status' do
+      is_expected.to contain_nexus_user('anonymous').with(ensure: 'present', roles: ['anonymous-public'])
+      user = catalogue.resource('Nexus_user', 'anonymous')
+      [:password, :first_name, :last_name, :email_address, :status].each { |attribute| expect(user[attribute]).to be_nil }
+    end
+  end
+
+  context 'with another user' do
+    let(:params) { { user_id: 'anon-public', roles: ['anon-public'] } }
+
+    it { is_expected.to contain_nexus_setting('security/anonymous').with_attributes('enabled' => false, 'userId' => 'anon-public', 'realmName' => 'NexusAuthorizingRealm') }
+    it { is_expected.to contain_nexus_user('anon-public').with_roles(['anon-public']) }
   end
 end
