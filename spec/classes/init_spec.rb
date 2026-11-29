@@ -81,6 +81,37 @@ describe 'nexus', type: :class do
           it { is_expected.to contain_class('nexus::config::admin').that_requires('Class[nexus::service]') }
         end
 
+        context 'with a repository, a role naming its privileges and the anonymous user given that role' do
+          include ProviderHelpers
+
+          let(:pre_condition) do
+            <<~PUPPET
+              nexus::resource::repository::docker::hosted { 'docker-gmd': docker_http_port => 18090 }
+              nexus_role { 'docker-gmd-read': privileges => ['nx-repository-view-docker-docker-gmd-read'], roles => [] }
+              nexus_role { 'docker-gmd-write': privileges => ['nx-repository-view-docker-docker-gmd-edit'], roles => [] }
+              nexus_user { 'gmd-ci': password => 'x', first_name => 'G', last_name => 'CI', email_address => 'ci@example.com', roles => ['docker-gmd-write'] }
+              class { 'nexus::config::anonymous': enabled => true, roles => ['docker-gmd-read'] }
+            PUPPET
+          end
+
+          it 'compiles without a dependency cycle' do
+            is_expected.to compile
+          end
+
+          # rspec-puppet's relationship matchers evaluate an autorequire without the catalog: ask the catalog itself
+          it 'applies the roles after the repository whose privileges they name' do
+            ral = catalogue.to_ral
+            ['docker-gmd-write', 'docker-gmd-read'].each do |role|
+              expect(ral.resource("Nexus_role[#{role}]").autorequire(ral).map { |edge| edge.source.ref }).to include('Nexus_repository[docker-gmd]')
+            end
+          end
+
+          it { is_expected.to contain_nexus_user('gmd-ci').that_requires('Nexus_role[docker-gmd-write]') }
+          it { is_expected.to contain_nexus_user('anonymous').that_requires('Nexus_role[docker-gmd-read]') }
+          it { is_expected.to contain_class('nexus::config::anonymous').that_requires('Class[nexus::config::email]') }
+          it { is_expected.to contain_class('nexus::config::realms').that_requires('Class[nexus::config::base_url]') }
+        end
+
         context 'with a blobstore declared without ensure and a secrets key' do
           include ProviderHelpers
 

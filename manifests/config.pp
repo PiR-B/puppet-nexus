@@ -27,13 +27,15 @@ class nexus::config {
       contain nexus::config::default_repositories
     }
 
+    # anonymous last: the user it gives roles to comes after these roles, which can come after
+    # repositories, which come after every nexus_setting (realms and email included)
     Class['nexus::config::device']
     -> Class['nexus::config::admin']
     -> Class['nexus::config::eula']
     -> Class['nexus::config::telemetry']
     -> Class['nexus::config::base_url']
-    -> Class['nexus::config::anonymous']
     -> Class['nexus::config::realms']
     -> Class['nexus::config::email']
+    -> Class['nexus::config::anonymous']
   }
 }
