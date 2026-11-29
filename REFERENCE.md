@@ -28,6 +28,7 @@
 #### Private Classes
 
 * `nexus::config`: Configure nexus repository manager
+* `nexus::config::anonymous::user`: Manage the roles of the user anonymous requests run as
 * `nexus::config::device`: Manage the device of the rest api of nexus repository manager
 * `nexus::package`: Install the Nexus Repository Manager package
 * `nexus::plugin`: Base class used by plugin classes
@@ -446,13 +447,14 @@ Default value: `'NexusAuthorizingRealm'`
 
 ##### <a name="-nexus--config--anonymous--roles"></a>`roles`
 
-Data type: `Optional[Array[String[1]]]`
+Data type: `Optional[Array[String[1], 1]]`
 
 The roles of the user `user_id`, which must exist (the built-in `anonymous` does). Only its roles
 are managed: its names, email address, status and password stay as they are, and no password is
 needed (nobody logs in as `anonymous`). The nexus_role resources of the catalog it names are
-applied before. Left out, the user is not managed. Do not set it when the catalog declares a
-nexus_user for `user_id` already (a duplicate declaration): give that one the roles.
+applied before. At least one role; left out, the user is not managed. Do not set it when the
+catalog declares a nexus_user for `user_id` already (a duplicate declaration): give that one the
+roles. The user is not contained in Class['nexus'], so its roles may be applied after that class.
 
 Default value: `undef`
 
@@ -4178,7 +4180,11 @@ privileges it names (nx-repository-view-<format>-<repository>-<action>, nx-repos
 which Nexus creates with the repository:
 
 ```puppet
-nexus::resource::repository::docker::hosted { 'docker-team': }
+nexus::resource::blobstore::file { 'docker-team': }
+
+nexus::resource::repository::docker::hosted { 'docker-team':
+  storage_blob_store_name => 'docker-team',
+}
 
 nexus_role { 'docker-team-write':
   privileges => ['nx-repository-view-docker-docker-team-read', 'nx-repository-view-docker-docker-team-edit'],
@@ -4681,8 +4687,8 @@ nexus_user { 'user.name':
 ```
 
 The password, the names and the email address are needed to create a user only. On an existing
-user, the names, the email address, the status and the password a manifest leaves out keep what
-Nexus has (the roles still default to nx-anonymous). A user is removed by its name alone.
+user, the names, the email address, the status, the roles and the password a manifest leaves out
+keep what Nexus has. A user is removed by its name alone.
 
 ```puppet
 # the built-in anonymous user (nobody logs in as it): its roles only
@@ -4745,11 +4751,9 @@ The status of the user if it is read only.
 
 ##### `roles`
 
-Data type: `Array[String]`
+Data type: `Optional[Array[String]]`
 
-The roles assigned to the user.
-
-Default value: `["nx-anonymous"]`
+The roles assigned to the user. A new user left without them gets nx-anonymous; an existing one keeps the roles it has.
 
 ##### `source`
 
