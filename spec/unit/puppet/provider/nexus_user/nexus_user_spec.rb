@@ -204,6 +204,53 @@ RSpec.describe Puppet::Provider::NexusUser::NexusUser do
     end
   end
 
+  describe 'external roles' do
+    let(:refused) { %r{nexus_user\[ci\]: external_roles are read from an external source \(like LDAP\); Nexus would add them to the roles of a local user} }
+
+    it 'refuses them on a local user when comparing, so that a noop run fails too' do
+      expect { provider.insync?(context, 'ci', :external_roles, { external_roles: [] }, user.merge(external_roles: ['nx-admin'])) }.to raise_error(Puppet::ResourceError, refused)
+      expect { provider.insync?(context, 'ci', :external_roles, {}, user.merge(source: nil, external_roles: ['nx-admin'])) }.to raise_error(Puppet::ResourceError, refused)
+    end
+
+    it 'compares an empty list on a local user and the roles of an external user as any property' do
+      expect(provider.insync?(context, 'ci', :external_roles, { external_roles: [] }, user.merge(external_roles: []))).to be_nil
+      expect(provider.insync?(context, 'ci', :external_roles, {}, user.merge(source: 'LDAP', external_roles: ['staff']))).to be_nil
+    end
+
+    it 'refuses to create a local user with them, before asking Nexus' do
+      expect(transport).not_to receive(:post_request)
+      expect { provider.create(context, 'ci', user.merge(external_roles: ['nx-admin'])) }.to raise_error(Puppet::ResourceError, refused)
+    end
+
+    it 'creates a local user without sending an empty list' do
+      expect(transport).to receive(:post_request).with(context, 'security/users', hash_excluding(:externalRoles)).and_return(response({}))
+      provider.create(context, 'ci', user.merge(external_roles: []))
+    end
+
+    it 'refuses to update a local user with them, before asking Nexus' do
+      expect(transport).not_to receive(:put_request)
+      expect { provider.update(context, 'ci', user.merge(external_roles: ['nx-admin'])) }.to raise_error(Puppet::ResourceError, refused)
+    end
+
+    it 'sends no external roles for a local user, whatever Nexus returned' do
+      allow_set
+      allow(context).to receive(:updating).with('ci').and_yield
+      current = { ensure: 'present', user_id: 'ci', first_name: 'CI', last_name: 'P', email_address: 'ci@example.com', source: 'default',
+                  status: 'disabled', read_only: false, roles: ['nx-anonymous'], external_roles: ['nx-admin'] }
+      expect(transport).to receive(:put_request).with(context, 'security/users/ci', hash_including(roles: ['team'], externalRoles: [])).and_return(response({}))
+      provider.set(context, 'ci' => { is: current, should: { ensure: 'present', user_id: 'ci', source: 'default', roles: ['team'] } })
+    end
+
+    it 'sends the external roles of an external user as Nexus has them' do
+      allow_set
+      allow(context).to receive(:updating).with('jdoe').and_yield
+      current = { ensure: 'present', user_id: 'jdoe', first_name: 'J', last_name: 'Doe', email_address: 'jdoe@example.com', source: 'LDAP',
+                  status: 'active', read_only: true, roles: [], external_roles: ['staff'] }
+      expect(transport).to receive(:put_request).with(context, 'security/users/jdoe', hash_including(source: 'LDAP', roles: ['team'], externalRoles: ['staff'])).and_return(response({}))
+      provider.set(context, 'jdoe' => { is: current, should: { ensure: 'present', user_id: 'jdoe', source: 'LDAP', roles: ['team'] } })
+    end
+  end
+
   it 'fails with what Nexus refuses' do
     allow(transport).to receive(:post_request).and_return(response('refused', success: false))
     expect { provider.create(context, 'ci', user) }.to raise_error(Puppet::ResourceError, 'refused')
