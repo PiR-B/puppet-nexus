@@ -17,7 +17,8 @@
 #   are managed: its names, email address, status and password stay as they are, and no password is
 #   needed (nobody logs in as `anonymous`). The nexus_role resources of the catalog it names are
 #   applied before. Left out, the user is not managed. Do not set it when the catalog declares a
-#   nexus_user for `user_id` already (a duplicate declaration): give that one the roles.
+#   nexus_user for `user_id` already (a duplicate declaration): give that one the roles. The user is
+#   not contained in Class['nexus'], so its roles may be applied after that class.
 #
 # @example
 #   include nexus::config::anonymous
@@ -52,12 +53,9 @@ class nexus::config::anonymous (
     },
   }
 
-  # The user comes after its roles (autorequire), which can come after repositories, themselves after
-  # every nexus_setting: nexus::config applies this class last of its chain, so this makes no cycle.
+  # The user comes after its roles (autorequire), which a manifest may apply after Class['nexus']: it
+  # is declared in a class of its own, included and not contained, so that this makes no cycle.
   if $roles {
-    nexus_user { $user_id:
-      ensure => 'present',
-      roles  => $roles,
-    }
+    include nexus::config::anonymous::user
   }
 }
