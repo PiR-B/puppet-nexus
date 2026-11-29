@@ -108,8 +108,49 @@ describe 'nexus', type: :class do
 
           it { is_expected.to contain_nexus_user('gmd-ci').that_requires('Nexus_role[docker-gmd-write]') }
           it { is_expected.to contain_nexus_user('anonymous').that_requires('Nexus_role[docker-gmd-read]') }
-          it { is_expected.to contain_class('nexus::config::anonymous').that_requires('Class[nexus::config::email]') }
-          it { is_expected.to contain_class('nexus::config::realms').that_requires('Class[nexus::config::base_url]') }
+          it { is_expected.to contain_nexus_user('anonymous').that_requires('Class[nexus::config::admin]') }
+          it { is_expected.to contain_class('nexus::config::anonymous').that_requires('Class[nexus::config::base_url]') }
+          it { is_expected.to contain_class('nexus::config::realms').that_requires('Class[nexus::config::anonymous]') }
+        end
+
+        context 'with the roles of the anonymous user and rest api resources applied after Class[nexus]' do
+          include ProviderHelpers
+
+          # the default repositories being removed are in Class[nexus], after every blobstore and setting
+          let(:params) { super().merge('purge_default_repositories' => false) }
+
+          let(:pre_condition) do
+            <<~PUPPET
+              class { 'nexus::config::anonymous': enabled => true, roles => ['docker-team-read'] }
+              nexus::resource::blobstore::file { 'docker-team': require => Class['nexus'] }
+              nexus::resource::repository::docker::hosted { 'docker-team': require => Class['nexus'] }
+              nexus_role { 'docker-team-read': privileges => ['nx-repository-view-docker-docker-team-read'], roles => [], require => Class['nexus'] }
+              nexus_setting { 'security/user-token': attributes => { 'enabled' => true }, require => Class['nexus'] }
+            PUPPET
+          end
+
+          # the user waits for its role, which waits for Class[nexus]: the user is not contained in it
+          it 'compiles without a dependency cycle' do
+            is_expected.to compile
+          end
+
+          it { is_expected.to contain_nexus_user('anonymous').that_requires('Nexus_role[docker-team-read]') }
+          it { is_expected.to contain_nexus_user('anonymous').that_requires('Class[nexus::config::admin]') }
+        end
+
+        context 'with the roles of the anonymous user and a role naming no repository applied after Class[nexus]' do
+          include ProviderHelpers
+
+          let(:pre_condition) do
+            <<~PUPPET
+              class { 'nexus::config::anonymous': enabled => true, roles => ['public-read'] }
+              nexus_role { 'public-read': privileges => ['nx-healthcheck-read'], roles => [], require => Class['nexus'] }
+            PUPPET
+          end
+
+          it 'compiles without a dependency cycle' do
+            is_expected.to compile
+          end
         end
 
         context 'with a blobstore declared without ensure and a secrets key' do

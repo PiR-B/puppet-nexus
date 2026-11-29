@@ -26,6 +26,11 @@ describe 'nexus::config::anonymous' do
 
     it { is_expected.to compile.with_all_deps }
 
+    it 'declares the user in a class it includes, so that the user is not contained in Class[nexus]' do
+      is_expected.to contain_class('nexus::config::anonymous::user')
+      expect(catalogue.edges.map { |edge| [edge.source.ref, edge.target.ref] }).not_to include(['Class[Nexus::Config::Anonymous]', 'Nexus_user[anonymous]'])
+    end
+
     it 'manages its roles only: no password, names, email address nor status' do
       is_expected.to contain_nexus_user('anonymous').with(ensure: 'present', roles: ['anonymous-public'])
       user = catalogue.resource('Nexus_user', 'anonymous')
