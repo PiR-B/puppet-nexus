@@ -44,8 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `Nexus::Authentication` and `Nexus::Proxy` data types: credentials that may be given as a whole `Sensitive`
 - `compact_cron` in `nexus::resource::blobstore::file`: a "Compact blob store <name>" task on that schedule,
   removed before the blobstore
-- `roles` in `nexus::config::anonymous`: the roles of the anonymous user, so what anonymous reads (no password
-  needed); its documentation says why `user_id` should stay `anonymous` (Docker's classic image store). The user
+- `roles` in `nexus::config::anonymous`: the roles of the anonymous user (at least one), so what anonymous reads
+  (no password needed); its documentation says why `user_id` should stay `anonymous` (Docker's classic image store). The user
   is not contained in `Class['nexus']`, so its roles may be applied after that class (`require => Class['nexus']`)
 - README: upgrading Nexus, an LDAP example for directories with `memberOf` (like LLDAP), the Nexus versions tested
 
