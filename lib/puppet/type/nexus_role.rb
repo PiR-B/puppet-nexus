@@ -21,7 +21,11 @@ Puppet::ResourceApi.register_type(
         which Nexus creates with the repository:
 
         ```puppet
-        nexus::resource::repository::docker::hosted { 'docker-team': }
+        nexus::resource::blobstore::file { 'docker-team': }
+
+        nexus::resource::repository::docker::hosted { 'docker-team':
+          storage_blob_store_name => 'docker-team',
+        }
 
         nexus_role { 'docker-team-write':
           privileges => ['nx-repository-view-docker-docker-team-read', 'nx-repository-view-docker-docker-team-edit'],
