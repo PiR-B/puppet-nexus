@@ -116,6 +116,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   blobstore and setting, so a blobstore or a setting applied after that class (`require => Class['nexus']`) made a
   dependency cycle. A repository being removed now needs only the rest api (and still comes before the blobstores
   being removed)
+- `nexus_user`: `external_roles` given to a local user (source `default`) are refused, also in a noop run: Nexus
+  (3.98.3) adds them to the roles of the user. A local user is created and updated with no external roles
 
 ## [5.0.1]
 ### Changed

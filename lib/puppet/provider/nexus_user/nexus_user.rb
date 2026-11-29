@@ -11,8 +11,10 @@ class Puppet::Provider::NexusUser::NexusUser < Puppet::ResourceApi::SimpleProvid
   # Nexus does not return the password: it is in sync when the user can log in with it. A password
   # left out is not managed, and a user who cannot log in (disabled, locked, or to change the
   # password, as the manifest or else Nexus says) is not compared. The change is reported without
-  # the value. Every other property gets the default comparison (nil).
+  # the value. External roles given to a local user are refused, also in a noop run. Every other
+  # property gets the default comparison (nil).
   def insync?(context, name, property_name, is_hash, should_hash)
+    refuse_external_roles(name, should_hash) if property_name == :external_roles
     return nil unless property_name == :password
     return true if should_hash[:password].nil? || !active?(should_hash, is_hash)
 
@@ -70,22 +72,28 @@ class Puppet::Provider::NexusUser::NexusUser < Puppet::ResourceApi::SimpleProvid
   end
 
   # Creates new user if they not exist yet: Nexus needs the password, the names and the email address,
-  # the status (active unless the manifest says otherwise) and the roles (nx-anonymous unless given)
+  # the status (active unless the manifest says otherwise) and the roles (nx-anonymous unless given).
+  # The rest api creates local users only: no external roles are sent
   def create(context, name, should)
+    refuse_external_roles(name, should)
     missing = [:password, :first_name, :last_name, :email_address].select { |attribute| should[attribute].nil? }
     raise Puppet::ResourceError, "nexus_user[#{name}]: #{missing.join(', ')} required to create the user" unless missing.empty?
 
-    user = should.compact.merge(password: unwrap(should[:password]), status: should[:status] || 'active', roles: should[:roles] || ['nx-anonymous'])
+    user = should.compact.reject { |key, _| key == :external_roles }
+    user = user.merge(password: unwrap(should[:password]), status: should[:status] || 'active', roles: should[:roles] || ['nx-anonymous'])
     res = context.transport.post_request(context, 'security/users', keys_to_camelcase(user))
 
     raise Puppet::ResourceError, res.body unless res.success?
   end
 
   # Update already existing user: the rest api takes the whole user, so the attributes the manifest
-  # leaves out are sent as Nexus has them, and it changes the password on its own endpoint
+  # leaves out are sent as Nexus has them, and it changes the password on its own endpoint. A local
+  # user is sent with no external roles, whatever Nexus returned
   def update(context, name, should)
+    refuse_external_roles(name, should)
     current = current_user(context, name, should[:source] || 'default').reject { |key, _| [:ensure, :read_only].include?(key) }
     user = current.merge(should.compact)
+    user[:external_roles] = [] if local?(user)
     res = context.transport.put_request(context, "security/users/#{name}", keys_to_camelcase(user.reject { |key, _| key == :password }))
     raise Puppet::ResourceError, res.body unless res.success?
 
@@ -103,6 +111,19 @@ class Puppet::Provider::NexusUser::NexusUser < Puppet::ResourceApi::SimpleProvid
   end
 
   private
+
+  # Nexus (3.98.3) adds the external roles sent for a local user to its roles: they are refused
+  def refuse_external_roles(name, should)
+    return unless local?(should) && !Array(should[:external_roles]).empty?
+
+    raise Puppet::ResourceError, "nexus_user[#{name}]: external_roles are read from an external source (like LDAP); " \
+                                 'Nexus would add them to the roles of a local user (source default): give them in roles'
+  end
+
+  # Whether the user is a local one of Nexus, not one of an external source like LDAP
+  def local?(user)
+    (user[:source] || 'default').to_s == 'default'
+  end
 
   # The user as set found it, else as Nexus has it now (update called on its own): the one of that
   # source, as a local user and an LDAP user may have the same id
