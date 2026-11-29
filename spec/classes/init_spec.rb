@@ -116,9 +116,6 @@ describe 'nexus', type: :class do
         context 'with the roles of the anonymous user and rest api resources applied after Class[nexus]' do
           include ProviderHelpers
 
-          # the default repositories being removed are in Class[nexus], after every blobstore and setting
-          let(:params) { super().merge('purge_default_repositories' => false) }
-
           let(:pre_condition) do
             <<~PUPPET
               class { 'nexus::config::anonymous': enabled => true, roles => ['docker-team-read'] }
@@ -129,13 +126,38 @@ describe 'nexus', type: :class do
             PUPPET
           end
 
-          # the user waits for its role, which waits for Class[nexus]: the user is not contained in it
+          # the user waits for its role, which waits for Class[nexus]: the user is not contained in it;
+          # the default repositories removed in Class[nexus] do not wait for the blobstore nor the setting
           it 'compiles without a dependency cycle' do
             is_expected.to compile
           end
 
           it { is_expected.to contain_nexus_user('anonymous').that_requires('Nexus_role[docker-team-read]') }
           it { is_expected.to contain_nexus_user('anonymous').that_requires('Class[nexus::config::admin]') }
+          it { is_expected.to contain_nexus_repository('maven-central').with_ensure('absent').that_requires('Class[nexus::config::admin]') }
+          it { is_expected.to contain_nexus_repository('docker-team').that_requires(['Nexus_blobstore[docker-team]', 'Nexus_setting[security/user-token]']) }
+        end
+
+        context 'with the default repositories removed and a blobstore removed' do
+          include ProviderHelpers
+
+          let(:pre_condition) do
+            <<~PUPPET
+              nexus_blobstore { 'old': ensure => 'absent' }
+              nexus_blobstore { 'new': type => 'file', attributes => { 'path' => 'new' } }
+              nexus_setting { 'security/user-token': attributes => { 'enabled' => true } }
+              nexus_repository { 'gone': ensure => 'absent' }
+              nexus_repository { 'kept': format => 'raw', type => 'hosted', attributes => { 'storage' => { 'blobStoreName' => 'new' } } }
+            PUPPET
+          end
+
+          it { is_expected.to compile }
+          it { is_expected.to contain_nexus_repository('maven-central').that_comes_before('Nexus_blobstore[old]') }
+          it { is_expected.to contain_nexus_repository('gone').that_comes_before('Nexus_blobstore[old]') }
+          it { is_expected.to contain_nexus_repository('kept').that_comes_before('Nexus_blobstore[old]') }
+          it { is_expected.to contain_nexus_repository('kept').that_requires(['Nexus_blobstore[new]', 'Nexus_setting[security/user-token]']) }
+          it { is_expected.not_to contain_nexus_repository('gone').that_requires('Nexus_blobstore[new]') }
+          it { is_expected.not_to contain_nexus_repository('maven-central').that_requires('Nexus_setting[security/user-token]') }
         end
 
         context 'with the roles of the anonymous user and a role naming no repository applied after Class[nexus]' do

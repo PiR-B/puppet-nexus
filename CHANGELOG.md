@@ -112,6 +112,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the next run took as installed, switching the service to it and restarting Nexus on a broken install. The
   archive is extracted into a staging directory and moved into place once complete; an existing install is not
   extracted again
+- `nexus::purge_default_repositories`: the default repositories, removed in `Class['nexus']`, were ordered after every
+  blobstore and setting, so a blobstore or a setting applied after that class (`require => Class['nexus']`) made a
+  dependency cycle. A repository being removed now needs only the rest api (and still comes before the blobstores
+  being removed)
 
 ## [5.0.1]
 ### Changed

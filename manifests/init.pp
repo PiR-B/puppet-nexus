@@ -121,10 +121,18 @@ class nexus (
     $api_ready -> Nexus_user <| |>
   }
 
+  # A repository is created after the settings and the blobstores; a repository being removed needs
+  # only the rest api (like the default repositories, removed in Class['nexus'], which a blobstore or
+  # a setting applied after that class must not have to come before). Every repository is removed or
+  # changed before a blobstore is removed.
   $api_ready
   -> Nexus_setting <| |>
   -> Nexus_blobstore <| ensure != 'absent' |>
-  -> Nexus_repository <| |>
+  -> Nexus_repository <| ensure != 'absent' |>
+  -> Nexus_blobstore <| ensure == 'absent' |>
+
+  $api_ready
+  -> Nexus_repository <| ensure == 'absent' |>
   -> Nexus_blobstore <| ensure == 'absent' |>
 
   $api_ready -> Nexus_capability <| |>
