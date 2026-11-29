@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `nexus::config::admin::roles` makes a dependency cycle (the admin's roles must be built-in ones, like `nx-admin`)
 - The passwords Nexus does not return (the remote of a proxy repository, the smtp password) are sent with every
   change but never compared: a new one is sent with the next change of another setting
+- `nexus_user` no longer defaults `status` to `active` nor `roles` to `nx-anonymous` on an existing user: a
+  manifest that leaves them out no longer enforces them, so a user disabled by hand stays disabled, and roles
+  changed by hand stay as they are. Upgrading: set `status => 'active'` and `roles` on the users whose status and
+  roles Puppet must keep enforcing (a new user is still created `active`, with `nx-anonymous` when it has no roles)
 
 ### Added
 - `nexus_cleanup_policy` type: cleanup policies (public rest api of the pro edition, endpoint of the web interface otherwise)
@@ -45,8 +49,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `compact_cron` in `nexus::resource::blobstore::file`: a "Compact blob store <name>" task on that schedule,
   removed before the blobstore
 - `roles` in `nexus::config::anonymous`: the roles of the anonymous user (at least one), so what anonymous reads
-  (no password needed); its documentation says why `user_id` should stay `anonymous` (Docker's classic image store). The user
-  is not contained in `Class['nexus']`, so its roles may be applied after that class (`require => Class['nexus']`)
+  (no password needed); its documentation says why `user_id` should stay `anonymous` (Docker's classic image
+  store). The user is not contained in `Class['nexus']`, so its roles may be applied after that class
+  (`require => Class['nexus']`)
 - README: upgrading Nexus, an LDAP example for directories with `memberOf` (like LLDAP), the Nexus versions tested
 
 ### Changed
@@ -62,10 +67,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `nexus_repository` whose own privileges (`nx-repository-view-<format>-<repository>-<action>`, `nx-repository-admin-...`)
   it names
 - `nexus_user` needs the password, the names and the email address to create a user only: an existing user is
-  managed without them (a password left out is not managed) and removed by its name alone. A status left out is no
-  longer forced to `active` on an existing user (a new one is still created active): set `status => 'active'` to
-  keep enforcing it. The password is not compared when Nexus has the user disabled and the manifest gives no status.
-  Roles left out are no longer forced to `nx-anonymous` on an existing user (a new one still gets `nx-anonymous`)
+  managed without them (a password left out is not managed). A status or roles left out are no longer forced to
+  `active` and `nx-anonymous` on an existing user (see Breaking changes). The password is not compared when Nexus
+  has the user disabled and the manifest gives no status
 - `nexus_repository` is applied after the blobstore, the routing rule and the group members it names; a blobstore
   being removed is removed after the repositories
 - `nexus_user` is applied after the `nexus_role` resources it names; the users other than the managed admin no
