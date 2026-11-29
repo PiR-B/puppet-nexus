@@ -65,6 +65,8 @@ class Puppet::Provider::NexusUser::NexusUser < Puppet::ResourceApi::SimpleProvid
   def set(context, changes)
     @current = changes.transform_values { |change| change[:is] }
     super
+  ensure
+    @current = nil
   end
 
   # Creates new user if they not exist yet: Nexus needs the password, the names and the email address,
@@ -82,7 +84,7 @@ class Puppet::Provider::NexusUser::NexusUser < Puppet::ResourceApi::SimpleProvid
   # Update already existing user: the rest api takes the whole user, so the attributes the manifest
   # leaves out are sent as Nexus has them, and it changes the password on its own endpoint
   def update(context, name, should)
-    current = ((@current || {})[name] || {}).reject { |key, _| [:ensure, :read_only].include?(key) }
+    current = current_user(context, name, should[:source] || 'default').reject { |key, _| [:ensure, :read_only].include?(key) }
     user = current.merge(should.compact)
     res = context.transport.put_request(context, "security/users/#{name}", keys_to_camelcase(user.reject { |key, _| key == :password }))
     raise Puppet::ResourceError, res.body unless res.success?
@@ -101,6 +103,14 @@ class Puppet::Provider::NexusUser::NexusUser < Puppet::ResourceApi::SimpleProvid
   end
 
   private
+
+  # The user as set found it, else as Nexus has it now (update called on its own): the one of that
+  # source, as a local user and an LDAP user may have the same id
+  def current_user(context, name, source)
+    return @current[name] if @current&.key?(name)
+
+    get(context).find { |user| user[:user_id] == name && user[:source] == source } || {}
+  end
 
   # Whether the user can log in: the status of the manifest, else the one Nexus has
   def active?(should, current = {})
