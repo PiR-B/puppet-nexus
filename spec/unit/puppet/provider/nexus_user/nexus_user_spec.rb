@@ -112,6 +112,25 @@ RSpec.describe Puppet::Provider::NexusUser::NexusUser do
     provider.create(context, 'ci', user.reject { |key, _| key == :status })
   end
 
+  it 'creates a user with the role nx-anonymous when the manifest gives no roles' do
+    expect(transport).to receive(:post_request).with(context, 'security/users', hash_including(roles: ['nx-anonymous'])).and_return(response({}))
+    provider.create(context, 'ci', user.reject { |key, _| key == :roles })
+  end
+
+  it 'creates a user with the roles the manifest gives' do
+    expect(transport).to receive(:post_request).with(context, 'security/users', hash_including(roles: ['team'])).and_return(response({}))
+    provider.create(context, 'ci', user.merge(roles: ['team']))
+  end
+
+  it 'keeps the roles of an existing user when the manifest gives none' do
+    allow_set
+    allow(context).to receive(:updating).with('jdoe').and_yield
+    current = { ensure: 'present', user_id: 'jdoe', first_name: 'J', last_name: 'Doe', email_address: 'jdoe@example.com', source: 'default', status: 'active',
+                read_only: false, roles: ['team'], external_roles: [] }
+    expect(transport).to receive(:put_request).with(context, 'security/users/jdoe', hash_including(status: 'disabled', roles: ['team'])).and_return(response({}))
+    provider.set(context, 'jdoe' => { is: current, should: { ensure: 'present', user_id: 'jdoe', source: 'default', status: 'disabled' } })
+  end
+
   # SimpleProvider#set asks the type whether it is ensurable, and its namevars
   def allow_set
     allow(context).to receive(:type).and_return(double('type', feature?: false, ensurable?: true, namevars: [:user_id])) # rubocop:disable RSpec/VerifiedDoubles
@@ -147,6 +166,12 @@ RSpec.describe Puppet::Provider::NexusUser::NexusUser do
       expect(instance.parameter(:password)).to be_nil
       expect(instance.parameter(:status)).to be_nil
       expect(instance[:roles]).to eq(['anonymous-public'])
+    end
+
+    it 'leaves the roles unmanaged when the manifest gives none' do
+      instance = build(title: 'jdoe', status: 'disabled')
+      expect { instance.send(:raise_missing_attrs) }.not_to raise_error
+      expect(instance.parameter(:roles)).to be_nil
     end
   end
 

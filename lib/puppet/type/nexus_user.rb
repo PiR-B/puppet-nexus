@@ -21,8 +21,8 @@ Puppet::ResourceApi.register_type(
         ```
 
         The password, the names and the email address are needed to create a user only. On an existing
-        user, the names, the email address, the status and the password a manifest leaves out keep what
-        Nexus has (the roles still default to nx-anonymous). A user is removed by its name alone.
+        user, the names, the email address, the status, the roles and the password a manifest leaves out
+        keep what Nexus has. A user is removed by its name alone.
 
         ```puppet
         # the built-in anonymous user (nobody logs in as it): its roles only
@@ -83,9 +83,8 @@ Puppet::ResourceApi.register_type(
       behaviour: :read_only
     },
     roles: {
-      type: 'Array[String]',
-      desc: 'The roles assigned to the user.',
-      default: ['nx-anonymous']
+      type: 'Optional[Array[String]]',
+      desc: 'The roles assigned to the user. A new user left without them gets nx-anonymous; an existing one keeps the roles it has.'
     },
     external_roles: {
       type: 'Optional[Array[String]]',
