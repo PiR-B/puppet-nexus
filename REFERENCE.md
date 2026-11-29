@@ -4703,7 +4703,7 @@ The following properties are available in the `nexus_user` type.
 
 Data type: `Optional[String]`
 
-The email address of the user, required to create one.
+The email address of the user. Optional: needed only to create a user (the provider refuses to create one without it); left out, an existing user keeps the one Nexus has.
 
 ##### `ensure`
 
@@ -4723,19 +4723,19 @@ The external assigned roles to the user.
 
 Data type: `Optional[String]`
 
-The first name of the user, required to create one.
+The first name of the user. Optional: needed only to create a user (the provider refuses to create one without it); left out, an existing user keeps the one Nexus has.
 
 ##### `last_name`
 
 Data type: `Optional[String]`
 
-The last name of the user, required to create one.
+The last name of the user. Optional: needed only to create a user (the provider refuses to create one without it); left out, an existing user keeps the one Nexus has.
 
 ##### `password`
 
 Data type: `Optional[Variant[String[1], Sensitive[String[1]]]]`
 
-The password of the user, required to create one; left out, an existing user keeps its own. Nexus does not return it: it is compared by logging in with it, for an active user only.
+The password of the user. Optional: needed only to create a user; an existing user keeps its own. Nexus does not return it: compared by logging in, for an active user only.
 
 ##### `read_only`
 
