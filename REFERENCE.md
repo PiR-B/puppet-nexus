@@ -4723,7 +4723,7 @@ Default value: `present`
 
 Data type: `Optional[Array[String]]`
 
-The external assigned roles to the user.
+The roles an external source (like LDAP) gives the user, as Nexus reads them. Refused on a local user (source default): Nexus would add them to its roles.
 
 ##### `first_name`
 
