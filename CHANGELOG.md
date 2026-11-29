@@ -64,7 +64,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `nexus_user` needs the password, the names and the email address to create a user only: an existing user is
   managed without them (a password left out is not managed) and removed by its name alone. A status left out is no
   longer forced to `active` on an existing user (a new one is still created active): set `status => 'active'` to
-  keep enforcing it. The password is not compared when Nexus has the user disabled and the manifest gives no status
+  keep enforcing it. The password is not compared when Nexus has the user disabled and the manifest gives no status.
+  Roles left out are no longer forced to `nx-anonymous` on an existing user (a new one still gets `nx-anonymous`)
 - `nexus_repository` is applied after the blobstore, the routing rule and the group members it names; a blobstore
   being removed is removed after the repositories
 - `nexus_user` is applied after the `nexus_role` resources it names; the users other than the managed admin no

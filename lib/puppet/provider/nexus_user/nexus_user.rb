@@ -68,12 +68,12 @@ class Puppet::Provider::NexusUser::NexusUser < Puppet::ResourceApi::SimpleProvid
   end
 
   # Creates new user if they not exist yet: Nexus needs the password, the names and the email address,
-  # and the status (active unless the manifest says otherwise)
+  # the status (active unless the manifest says otherwise) and the roles (nx-anonymous unless given)
   def create(context, name, should)
     missing = [:password, :first_name, :last_name, :email_address].select { |attribute| should[attribute].nil? }
     raise Puppet::ResourceError, "nexus_user[#{name}]: #{missing.join(', ')} required to create the user" unless missing.empty?
 
-    user = should.compact.merge(password: unwrap(should[:password]), status: should[:status] || 'active')
+    user = should.compact.merge(password: unwrap(should[:password]), status: should[:status] || 'active', roles: should[:roles] || ['nx-anonymous'])
     res = context.transport.post_request(context, 'security/users', keys_to_camelcase(user))
 
     raise Puppet::ResourceError, res.body unless res.success?
