@@ -62,6 +62,94 @@ RSpec.describe Puppet::Provider::NexusUser::NexusUser do
     provider.update(context, 'ci', user)
   end
 
+  it 'does not compare the password of a user Nexus has disabled, when the manifest gives no status' do
+    expect(http).not_to receive(:get)
+    expect(provider.insync?(context, 'ci', :password, { status: 'disabled' }, user.reject { |key, _| key == :status })).to be(true)
+  end
+
+  it 'compares the password of a user Nexus has active, when the manifest gives no status' do
+    login(false)
+    expect(provider.insync?(context, 'ci', :password, { status: 'active' }, user.reject { |key, _| key == :status })).to eq([false, 'password changed'])
+  end
+
+  it 'does not manage a password the manifest leaves out' do
+    expect(http).not_to receive(:get)
+    expect(provider.insync?(context, 'ci', :password, { status: 'active' }, user.reject { |key, _| key == :password })).to be(true)
+  end
+
+  describe 'a user managed without a password' do
+    let(:current) do
+      { ensure: 'present', user_id: 'anonymous', first_name: 'Anonymous', last_name: 'User', email_address: 'anonymous@example.org',
+        source: 'default', status: 'disabled', read_only: false, roles: ['nx-anonymous'], external_roles: [] }
+    end
+
+    before(:each) do
+      allow_set
+      allow(context).to receive(:updating).with('anonymous').and_yield
+    end
+
+    it 'updates the attributes it gives and sends the others as Nexus has them, without logging in nor changing the password' do
+      expect(http).not_to receive(:get)
+      expect(transport).not_to receive(:put_request_text)
+      expect(transport).to receive(:put_request).with(
+        context, 'security/users/anonymous',
+        { userId: 'anonymous', firstName: 'Anonymous', lastName: 'User', emailAddress: 'anonymous@example.org', source: 'default', status: 'disabled',
+          roles: ['anonymous-public'], externalRoles: [], ensure: 'present' }
+      ).and_return(response({}))
+      provider.set(context, 'anonymous' => { is: current, should: { ensure: 'present', user_id: 'anonymous', source: 'default', roles: ['anonymous-public'] } })
+    end
+
+    it 'keeps the status Nexus has when deciding whether to change a password it is given' do
+      allow(http).to receive(:get).and_return(response({}, success: false))
+      allow(transport).to receive(:put_request).and_return(response({}))
+      expect(transport).not_to receive(:put_request_text)
+      provider.set(context, 'anonymous' => { is: current, should: { ensure: 'present', user_id: 'anonymous', roles: ['nx-anonymous'], password: password } })
+    end
+  end
+
+  it 'creates an active user when the manifest gives no status' do
+    expect(transport).to receive(:post_request).with(context, 'security/users', hash_including(status: 'active')).and_return(response({}))
+    provider.create(context, 'ci', user.reject { |key, _| key == :status })
+  end
+
+  # SimpleProvider#set asks the type whether it is ensurable, and its namevars
+  def allow_set
+    allow(context).to receive(:type).and_return(double('type', feature?: false, ensurable?: true, namevars: [:user_id])) # rubocop:disable RSpec/VerifiedDoubles
+  end
+
+  it 'refuses to create a user without the password, the names or the email address, before asking Nexus' do
+    expect(transport).not_to receive(:post_request)
+    expect { provider.create(context, 'anonymous', { ensure: 'present', roles: ['nx-anonymous'] }) }.to raise_error(
+      Puppet::ResourceError, 'nexus_user[anonymous]: password, first_name, last_name, email_address required to create the user'
+    )
+  end
+
+  it 'removes a user by its name alone' do
+    allow_set
+    allow(context).to receive(:deleting).with('old').and_yield
+    expect(transport).to receive(:delete_request).with(context, 'security/users/old').and_return(response({}))
+    provider.set(context, 'old' => { is: { ensure: 'present', user_id: 'old', status: 'active' }, should: { ensure: 'absent', user_id: 'old' } })
+  end
+
+  describe 'the type' do
+    def build(attributes)
+      Puppet::Type.type(:nexus_user).new(Puppet::Resource.new('Nexus_user', attributes.delete(:title), parameters: attributes))
+    end
+
+    it 'takes a user to remove by its name alone' do
+      instance = build(title: 'old', ensure: 'absent')
+      expect { instance.send(:raise_missing_attrs) }.not_to raise_error
+    end
+
+    it 'takes an existing user with its roles only, and leaves its password and status unmanaged' do
+      instance = build(title: 'anonymous', roles: ['anonymous-public'])
+      expect { instance.send(:raise_missing_attrs) }.not_to raise_error
+      expect(instance.parameter(:password)).to be_nil
+      expect(instance.parameter(:status)).to be_nil
+      expect(instance[:roles]).to eq(['anonymous-public'])
+    end
+  end
+
   it 'fails with what Nexus refuses' do
     allow(transport).to receive(:post_request).and_return(response('refused', success: false))
     expect { provider.create(context, 'ci', user) }.to raise_error(Puppet::ResourceError, 'refused')
