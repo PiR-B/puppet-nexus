@@ -8,6 +8,10 @@ class Puppet::Provider::NexusRepository::NexusRepository < Puppet::ResourceApi::
   # The connection to the rest api is set up at the first read or change
   prepend PuppetX::Nexus::Device
 
+  # The signing key of these formats: Nexus returns the private key (a hosted apt repository too, a
+  # proxy returns null), never the passphrase
+  SIGNING = { 'alpine' => 'alpineSigning', 'apt' => 'aptSigning', 'terraform' => 'terraformSigning' }.freeze unless const_defined?(:SIGNING, false)
+
   # Return requested repositories as resources
   def get(context, names = nil)
     res = context.transport.get_request(context, 'repositories')
@@ -36,22 +40,30 @@ class Puppet::Provider::NexusRepository::NexusRepository < Puppet::ResourceApi::
       attributes.delete('type')
       attributes.delete('url')
 
-      {
+      resource = {
         name: repo['name'],
         ensure: 'present',
         format: real_format,
         type: repo['type'],
         attributes: attributes
       }
+      # The private key is kept out of the attributes, which Puppet shows: only compared, as a secret
+      if SIGNING.key?(real_format) && attributes.key?(SIGNING[real_format])
+        signing = attributes.delete(SIGNING[real_format])
+        keypair = signing.is_a?(Hash) ? signing['keypair'] : nil
+        resource[:secrets] = Puppet::Pops::Types::PSensitiveType::Sensitive.new({ SIGNING[real_format] => { 'keypair' => keypair } })
+      end
+      resource
     }.compact
   end
 
   # Compare only what the manifest sets: a field the rest api does not return (unknown to this
   # Nexus version, or never returned) is skipped.
+  # The secrets are not compared, Nexus does not return them (like the password of the remote), but
+  # for the signing key of an alpine, an apt or a terraform repository (see signing_insync?).
   # Every other property gets the default comparison (nil).
   def insync?(context, _name, property_name, is_hash, should_hash)
-    # Nexus does not return the secrets, like the password of the remote
-    return true if property_name == :secrets
+    return signing_insync?(is_hash, should_hash) if property_name == :secrets
     return nil unless property_name == :attributes
 
     context.debug('Checking whether attributes are out of sync')
@@ -64,6 +76,29 @@ class Puppet::Provider::NexusRepository::NexusRepository < Puppet::ResourceApi::
     return attributes unless names.is_a?(Array)
 
     attributes.merge('cleanup' => attributes['cleanup'].merge('policyNames' => names.sort))
+  end
+
+  # The signing key Nexus holds is compared with the one of the manifest (none clears it); the
+  # passphrase, which Nexus does not return, is not compared. A repository whose answer has no
+  # signing field at all (a Nexus version that does not return it) has no secrets to compare: in sync.
+  # Secrets without the signing block (only the password of the remote, say) leave the key unmanaged:
+  # in sync. A signing block without a key removes the key Nexus holds.
+  def signing_insync?(is_hash, should_hash)
+    block = SIGNING[is_hash[:format].to_s]
+    return true unless block && is_hash.key?(:secrets)
+
+    should = should_hash[:secrets]
+    should = should.unwrap if should.respond_to?(:unwrap)
+    return true unless should.is_a?(Hash) && stringify_keys(should).key?(block)
+
+    signing_keypair(is_hash[:secrets], block) == signing_keypair(should_hash[:secrets], block)
+  end
+
+  # The keypair of the signing block, from secrets given as Sensitive or as a plain hash
+  def signing_keypair(secrets, block)
+    secrets = secrets.unwrap if secrets.respond_to?(:unwrap)
+    signing = secrets.is_a?(Hash) ? stringify_keys(secrets)[block] : nil
+    signing.is_a?(Hash) ? signing['keypair'] : nil
   end
 
   def subset?(should, is)

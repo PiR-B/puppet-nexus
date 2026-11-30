@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   manifest that leaves them out no longer enforces them, so a user disabled by hand stays disabled, and roles
   changed by hand stay as they are. Upgrading: set `status => 'active'` and `roles` on the users whose status and
   roles Puppet must keep enforcing (a new user is still created `active`, with `nx-anonymous` when it has no roles)
+- `nexus_repository` declared directly with the format alpine, apt or terraform: the signing block (`alpineSigning`,
+  `aptSigning`, `terraformSigning`) goes in `secrets`, not in `attributes`. Nexus returns the private key, which is now
+  kept out of the attributes it reads: a signing block left in `attributes` is still sent, but no longer compared, so a
+  new key is sent only with the next change of another setting. Upgrading: move the block to `secrets`. Secrets
+  without a signing block leave the key Nexus holds unmanaged; a signing block without a key removes it
 
 ### Added
 - `nexus_cleanup_policy` type: cleanup policies (public rest api of the pro edition, endpoint of the web interface otherwise)
@@ -53,6 +58,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   store). The user is not contained in `Class['nexus']`, so its roles may be applied after that class
   (`require => Class['nexus']`)
 - README: upgrading Nexus, an LDAP example for directories with `memberOf` (like LLDAP), the Nexus versions tested
+- `nexus::resource::repository::alpine::hosted`, `alpine::proxy` and `alpine::group`, with the RSA key Nexus signs
+  the indexes with (required by the proxy and the group, optional for the hosted repository), and its passphrase,
+  both `Sensitive` only
+- `nexus::resource::repository::terraform::hosted` (with the PGP key Nexus signs with and its passphrase, both
+  `Sensitive` only), `terraform::proxy` and `terraform::group` (`terraform_require_authentication`; Nexus 3.98 keeps it
+  false on a proxy, so the proxy does not take it)
+- `authentication_bearer_token` (`Sensitive`, sent but never compared nor shown) and `authentication_preemptive` in
+  `terraform::proxy` (the other proxy defined types take neither: Nexus 3.98 takes preemptive for a few formats only)
 
 ### Changed
 - `nexus_repository` and `nexus_blobstore` compare only the attributes set in the manifest: fields added
@@ -78,6 +91,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Every rest api resource is applied after the Nexus service and the managed admin user (`nexus_secrets_key`
   before the admin user); the collectors that order them realize the virtual resources of these types
 - `nexus_repository` is applied after the cleanup policies it names, also when it is declared directly
+- `nexus_repository` keeps the signing key Nexus returns for an alpine, an apt or a terraform repository (the private
+  key) out of the attributes, so out of the logs and the reports, and compares it as a secret: a new key in the
+  manifest is sent at the next run, a signing block without a key removes it, and secrets without a signing block
+  leave it unmanaged; its passphrase, which Nexus does not return, is not compared (see Breaking changes)
 - On a new node, the first run no longer fails before the device configuration is written: the providers
   reach the rest api at their first read or change (a `--noop` run, which writes no file, still cannot reach it)
 - `docker::proxy` (like the new go, composer and raw proxies) takes the password of the remote as `Sensitive`, and
