@@ -38,6 +38,9 @@
 ### Defined types
 
 * [`nexus::resource::blobstore::file`](#nexus--resource--blobstore--file): Resource to manage (local) file blobstore
+* [`nexus::resource::repository::alpine::group`](#nexus--resource--repository--alpine--group): Resource to manage alpine group repository
+* [`nexus::resource::repository::alpine::hosted`](#nexus--resource--repository--alpine--hosted): Resource to manage alpine hosted repository
+* [`nexus::resource::repository::alpine::proxy`](#nexus--resource--repository--alpine--proxy): Resource to manage alpine proxy repository
 * [`nexus::resource::repository::apt::proxy`](#nexus--resource--repository--apt--proxy): Resource to manage apt proxy repository
 * [`nexus::resource::repository::composer::proxy`](#nexus--resource--repository--composer--proxy): Resource to manage composer proxy repository
 * [`nexus::resource::repository::docker::group`](#nexus--resource--repository--docker--group): Resource to manage docker group repository
@@ -52,6 +55,9 @@
 * [`nexus::resource::repository::raw::hosted`](#nexus--resource--repository--raw--hosted): Resource to manage raw hosted repository
 * [`nexus::resource::repository::raw::proxy`](#nexus--resource--repository--raw--proxy): Resource to manage raw proxy repository
 * [`nexus::resource::repository::rubygems::proxy`](#nexus--resource--repository--rubygems--proxy): Resource to manage RubyGems proxy repository
+* [`nexus::resource::repository::terraform::group`](#nexus--resource--repository--terraform--group): Resource to manage terraform group repository
+* [`nexus::resource::repository::terraform::hosted`](#nexus--resource--repository--terraform--hosted): Resource to manage terraform hosted repository
+* [`nexus::resource::repository::terraform::proxy`](#nexus--resource--repository--terraform--proxy): Resource to manage terraform proxy repository
 * [`nexus::resource::repository::yum::hosted`](#nexus--resource--repository--yum--hosted): Resource to manage yum hosted repository
 * [`nexus::resource::repository::yum::proxy`](#nexus--resource--repository--yum--proxy): Resource to manage yum proxy repository
 
@@ -1115,6 +1121,373 @@ the blobstore on that schedule. The cleanup policies and the deletions only mark
 deleted: the disk space is freed when the blobstore is compacted. Unset, no task is managed (a
 task of that name made by hand is left as it is). With ensure absent, the task is removed
 before the blobstore.
+
+Default value: `undef`
+
+### <a name="nexus--resource--repository--alpine--group"></a>`nexus::resource::repository::alpine::group`
+
+An alpine group serves the packages of its member repositories under one url, like a hosted
+repository for packages built in house and a proxy of the Alpine Linux mirrors. Nexus signs the
+indexes of the group with its own RSA key.
+
+#### Examples
+
+##### Packages built in house and the Alpine Linux mirrors under one url
+
+```puppet
+nexus::resource::repository::alpine::group { 'alpine':
+  repositories           => ['alpine-hosted', 'alpine-proxy'],
+  alpine_signing_keypair => lookup('nexus_alpine_signing_keypair', Sensitive[String[1]]),
+}
+```
+
+#### Parameters
+
+The following parameters are available in the `nexus::resource::repository::alpine::group` defined type:
+
+* [`repositories`](#-nexus--resource--repository--alpine--group--repositories)
+* [`alpine_signing_keypair`](#-nexus--resource--repository--alpine--group--alpine_signing_keypair)
+* [`alpine_signing_passphrase`](#-nexus--resource--repository--alpine--group--alpine_signing_passphrase)
+* [`ensure`](#-nexus--resource--repository--alpine--group--ensure)
+* [`online`](#-nexus--resource--repository--alpine--group--online)
+* [`storage_blob_store_name`](#-nexus--resource--repository--alpine--group--storage_blob_store_name)
+* [`storage_strict_content_type_validation`](#-nexus--resource--repository--alpine--group--storage_strict_content_type_validation)
+
+##### <a name="-nexus--resource--repository--alpine--group--repositories"></a>`repositories`
+
+Data type: `Array[String[1], 1]`
+
+The member repositories, in the order Nexus looks for a package in them. Nexus refuses a member
+that does not exist: the members in the catalog are applied first.
+
+##### <a name="-nexus--resource--repository--alpine--group--alpine_signing_keypair"></a>`alpine_signing_keypair`
+
+Data type: `Sensitive[String[1]]`
+
+The RSA private key (PEM armored) Nexus signs the indexes with, as Sensitive (a plain string is
+refused, which keeps it out of the catalog stored by PuppetDB too). Nexus returns it: Puppet compares
+it as a secret, never shown, so a new key is sent at the next run.
+Nexus does not check the key when it is saved: a bad key fails only when Nexus signs an index.
+
+##### <a name="-nexus--resource--repository--alpine--group--alpine_signing_passphrase"></a>`alpine_signing_passphrase`
+
+Data type: `Optional[Sensitive[String[1]]]`
+
+The passphrase of the private key, if it has one, as Sensitive. Nexus does not return it: never
+compared, a new one is sent with the next change of another setting (or of the key).
+
+Default value: `undef`
+
+##### <a name="-nexus--resource--repository--alpine--group--ensure"></a>`ensure`
+
+Data type: `Enum['present', 'absent']`
+
+Define if the resource should be created/present or deleted/absent.
+
+Default value: `'present'`
+
+##### <a name="-nexus--resource--repository--alpine--group--online"></a>`online`
+
+Data type: `Boolean`
+
+Enable this repository in nexus repository manager that it can be used.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--alpine--group--storage_blob_store_name"></a>`storage_blob_store_name`
+
+Data type: `String[1]`
+
+The name of the blobstore inside of nexus repository manager to be used. We suggest to use a own blobstore for each
+defined repository.
+
+Default value: `$title`
+
+##### <a name="-nexus--resource--repository--alpine--group--storage_strict_content_type_validation"></a>`storage_strict_content_type_validation`
+
+Data type: `Boolean`
+
+Validate that all content uploaded to this repository is of a MIME type appropriate for the repository format.
+
+Default value: `true`
+
+### <a name="nexus--resource--repository--alpine--hosted"></a>`nexus::resource::repository::alpine::hosted`
+
+An alpine hosted repository holds the packages uploaded to it. With a signing key, Nexus signs the
+indexes it builds for them.
+
+#### Examples
+
+##### A hosted repository for packages built in house, signed with an RSA key
+
+```puppet
+# The key in Hiera, encrypted (eyaml), with lookup_options convert_to: Sensitive
+nexus::resource::repository::alpine::hosted { 'alpine-hosted':
+   alpine_signing_keypair => lookup('nexus_alpine_signing_keypair', Sensitive[String[1]]),
+}
+```
+
+#### Parameters
+
+The following parameters are available in the `nexus::resource::repository::alpine::hosted` defined type:
+
+* [`alpine_signing_keypair`](#-nexus--resource--repository--alpine--hosted--alpine_signing_keypair)
+* [`alpine_signing_passphrase`](#-nexus--resource--repository--alpine--hosted--alpine_signing_passphrase)
+* [`ensure`](#-nexus--resource--repository--alpine--hosted--ensure)
+* [`online`](#-nexus--resource--repository--alpine--hosted--online)
+* [`storage_blob_store_name`](#-nexus--resource--repository--alpine--hosted--storage_blob_store_name)
+* [`storage_strict_content_type_validation`](#-nexus--resource--repository--alpine--hosted--storage_strict_content_type_validation)
+* [`storage_write_policy`](#-nexus--resource--repository--alpine--hosted--storage_write_policy)
+* [`component_proprietary_components`](#-nexus--resource--repository--alpine--hosted--component_proprietary_components)
+* [`cleanup_policy_names`](#-nexus--resource--repository--alpine--hosted--cleanup_policy_names)
+
+##### <a name="-nexus--resource--repository--alpine--hosted--alpine_signing_keypair"></a>`alpine_signing_keypair`
+
+Data type: `Optional[Sensitive[String[1]]]`
+
+The RSA private key (PEM armored) Nexus signs the indexes with, if any, as Sensitive (a plain
+string is refused, which keeps it out of the catalog stored by PuppetDB too). Nexus returns it:
+Puppet compares it as a secret, never shown, so a new key is sent at the next run, and a key Nexus
+holds is removed when none is given.
+Nexus does not check the key when it is saved: a bad key fails only when Nexus signs an index.
+
+Default value: `undef`
+
+##### <a name="-nexus--resource--repository--alpine--hosted--alpine_signing_passphrase"></a>`alpine_signing_passphrase`
+
+Data type: `Optional[Sensitive[String[1]]]`
+
+The passphrase of the private key, if it has one, as Sensitive. Nexus does not return it: never
+compared, a new one is sent with the next change of another setting (or of the key).
+
+Default value: `undef`
+
+##### <a name="-nexus--resource--repository--alpine--hosted--ensure"></a>`ensure`
+
+Data type: `Enum['present', 'absent']`
+
+Define if the resource should be created/present or deleted/absent.
+
+Default value: `'present'`
+
+##### <a name="-nexus--resource--repository--alpine--hosted--online"></a>`online`
+
+Data type: `Boolean`
+
+Enable this repository in nexus repository manager that it can be used.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--alpine--hosted--storage_blob_store_name"></a>`storage_blob_store_name`
+
+Data type: `String[1]`
+
+The name of the blobstore inside of nexus repository manager to be used. We suggest to use a own blobstore for each
+defined repository.
+
+Default value: `$title`
+
+##### <a name="-nexus--resource--repository--alpine--hosted--storage_strict_content_type_validation"></a>`storage_strict_content_type_validation`
+
+Data type: `Boolean`
+
+Validate that all content uploaded to this repository is of a MIME type appropriate for the repository format.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--alpine--hosted--storage_write_policy"></a>`storage_write_policy`
+
+Data type: `Enum['allow', 'allow_once', 'deny', 'ALLOW', 'ALLOW_ONCE', 'DENY']`
+
+Controls if deployments of and updates to artifacts are allowed.
+
+Default value: `'ALLOW_ONCE'`
+
+##### <a name="-nexus--resource--repository--alpine--hosted--component_proprietary_components"></a>`component_proprietary_components`
+
+Data type: `Boolean`
+
+Components in this repository count as proprietary for namespace conflict attacks (requires Sonatype Nexus Firewall).
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--alpine--hosted--cleanup_policy_names"></a>`cleanup_policy_names`
+
+Data type: `Array[String[1]]`
+
+Apply a list of cleanup policies to the repository. Nexus refuses a policy that does not exist:
+the nexus_cleanup_policy resources named here are applied first (see nexus_repository).
+
+Default value: `[]`
+
+### <a name="nexus--resource--repository--alpine--proxy"></a>`nexus::resource::repository::alpine::proxy`
+
+An alpine proxy fetches the packages and the indexes of an Alpine Linux repository and serves the
+cached copies. Nexus signs the indexes it serves with its own RSA key, which the clients trust.
+
+#### Examples
+
+##### Proxy the Alpine Linux mirrors
+
+```puppet
+nexus::resource::repository::alpine::proxy { 'alpine-proxy':
+   proxy_remote_url       => 'https://dl-cdn.alpinelinux.org/alpine/',
+   alpine_signing_keypair => lookup('nexus_alpine_signing_keypair', Sensitive[String[1]]),
+}
+```
+
+#### Parameters
+
+The following parameters are available in the `nexus::resource::repository::alpine::proxy` defined type:
+
+* [`proxy_remote_url`](#-nexus--resource--repository--alpine--proxy--proxy_remote_url)
+* [`alpine_signing_keypair`](#-nexus--resource--repository--alpine--proxy--alpine_signing_keypair)
+* [`alpine_signing_passphrase`](#-nexus--resource--repository--alpine--proxy--alpine_signing_passphrase)
+* [`ensure`](#-nexus--resource--repository--alpine--proxy--ensure)
+* [`http_client_blocked`](#-nexus--resource--repository--alpine--proxy--http_client_blocked)
+* [`http_client_auto_block`](#-nexus--resource--repository--alpine--proxy--http_client_auto_block)
+* [`authentication`](#-nexus--resource--repository--alpine--proxy--authentication)
+* [`negative_cache_enabled`](#-nexus--resource--repository--alpine--proxy--negative_cache_enabled)
+* [`negative_cache_time_to_live`](#-nexus--resource--repository--alpine--proxy--negative_cache_time_to_live)
+* [`online`](#-nexus--resource--repository--alpine--proxy--online)
+* [`proxy_content_max_age`](#-nexus--resource--repository--alpine--proxy--proxy_content_max_age)
+* [`proxy_metadata_max_age`](#-nexus--resource--repository--alpine--proxy--proxy_metadata_max_age)
+* [`storage_blob_store_name`](#-nexus--resource--repository--alpine--proxy--storage_blob_store_name)
+* [`storage_strict_content_type_validation`](#-nexus--resource--repository--alpine--proxy--storage_strict_content_type_validation)
+* [`cleanup_policy_names`](#-nexus--resource--repository--alpine--proxy--cleanup_policy_names)
+* [`routing_rule`](#-nexus--resource--repository--alpine--proxy--routing_rule)
+
+##### <a name="-nexus--resource--repository--alpine--proxy--proxy_remote_url"></a>`proxy_remote_url`
+
+Data type: `Stdlib::HTTPUrl`
+
+Alpine repository url like https://dl-cdn.alpinelinux.org/alpine/.
+
+##### <a name="-nexus--resource--repository--alpine--proxy--alpine_signing_keypair"></a>`alpine_signing_keypair`
+
+Data type: `Sensitive[String[1]]`
+
+The RSA private key (PEM armored) Nexus signs the indexes with, as Sensitive (a plain string is
+refused, which keeps it out of the catalog stored by PuppetDB too). Nexus returns it: Puppet compares
+it as a secret, never shown, so a new key is sent at the next run.
+Nexus does not check the key when it is saved: a bad key fails only when Nexus signs an index.
+
+##### <a name="-nexus--resource--repository--alpine--proxy--alpine_signing_passphrase"></a>`alpine_signing_passphrase`
+
+Data type: `Optional[Sensitive[String[1]]]`
+
+The passphrase of the private key, if it has one, as Sensitive. Nexus does not return it: never
+compared, a new one is sent with the next change of another setting (or of the key).
+
+Default value: `undef`
+
+##### <a name="-nexus--resource--repository--alpine--proxy--ensure"></a>`ensure`
+
+Data type: `Enum['present', 'absent']`
+
+Define if the resource should be created/present or deleted/absent.
+
+Default value: `'present'`
+
+##### <a name="-nexus--resource--repository--alpine--proxy--http_client_blocked"></a>`http_client_blocked`
+
+Data type: `Boolean`
+
+Block outbound connections on the repository.
+
+Default value: `false`
+
+##### <a name="-nexus--resource--repository--alpine--proxy--http_client_auto_block"></a>`http_client_auto_block`
+
+Data type: `Boolean`
+
+Auto-block outbound connections on the repository if remote peer is detected as unreachable/unresponsive.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--alpine--proxy--authentication"></a>`authentication`
+
+Data type: `Optional[Variant[Nexus::Authentication, Sensitive[Nexus::Authentication]]]`
+
+Credentials for the remote repository, if it requires them.
+The password may be Sensitive: Nexus does not return it, so it is never compared nor shown, and a
+new one is sent with the next change of another setting. Give the whole hash as Sensitive to keep
+the password out of the catalog stored by PuppetDB too.
+
+Default value: `undef`
+
+##### <a name="-nexus--resource--repository--alpine--proxy--negative_cache_enabled"></a>`negative_cache_enabled`
+
+Data type: `Boolean`
+
+Cache responses for content not present in the proxied repository.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--alpine--proxy--negative_cache_time_to_live"></a>`negative_cache_time_to_live`
+
+Data type: `Integer`
+
+How long to cache the fact that a file was not found in the repository (in minutes).
+
+Default value: `1440`
+
+##### <a name="-nexus--resource--repository--alpine--proxy--online"></a>`online`
+
+Data type: `Boolean`
+
+Enable this repository in nexus repository manager that it can be used.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--alpine--proxy--proxy_content_max_age"></a>`proxy_content_max_age`
+
+Data type: `Integer[-1]`
+
+Max age of content (packages), in minutes.
+
+Default value: `1440`
+
+##### <a name="-nexus--resource--repository--alpine--proxy--proxy_metadata_max_age"></a>`proxy_metadata_max_age`
+
+Data type: `Integer[-1]`
+
+Max age of the repository metadata (indexes), in minutes.
+
+Default value: `1440`
+
+##### <a name="-nexus--resource--repository--alpine--proxy--storage_blob_store_name"></a>`storage_blob_store_name`
+
+Data type: `String[1]`
+
+The name of the blobstore inside of nexus repository manager to be used. We suggest to use a own blobstore for each
+defined repository.
+
+Default value: `$title`
+
+##### <a name="-nexus--resource--repository--alpine--proxy--storage_strict_content_type_validation"></a>`storage_strict_content_type_validation`
+
+Data type: `Boolean`
+
+Validate that all content uploaded to this repository is of a MIME type appropriate for the repository format.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--alpine--proxy--cleanup_policy_names"></a>`cleanup_policy_names`
+
+Data type: `Array[String[1]]`
+
+Apply a list of cleanup policies to the repository. Nexus refuses a policy that does not exist:
+the nexus_cleanup_policy resources named here are applied first (see nexus_repository).
+
+Default value: `[]`
+
+##### <a name="-nexus--resource--repository--alpine--proxy--routing_rule"></a>`routing_rule`
+
+Data type: `Optional[String[1]]`
+
+The name of a routing rule (see nexus_routing_rule) that limits which requests go to the remote.
+Nexus refuses a rule that does not exist: the nexus_routing_rule named here is applied first.
 
 Default value: `undef`
 
@@ -3036,6 +3409,363 @@ Nexus refuses a rule that does not exist: the nexus_routing_rule named here is a
 
 Default value: `undef`
 
+### <a name="nexus--resource--repository--terraform--group"></a>`nexus::resource::repository::terraform::group`
+
+A terraform group serves the providers and modules of its member repositories under one url, like
+a hosted repository for those built in house and a proxy of the public Terraform registry.
+
+#### Examples
+
+##### Providers built in house and the public Terraform registry under one url
+
+```puppet
+nexus::resource::repository::terraform::group { 'terraform':
+  repositories => ['terraform-hosted', 'terraform-registry'],
+}
+```
+
+#### Parameters
+
+The following parameters are available in the `nexus::resource::repository::terraform::group` defined type:
+
+* [`repositories`](#-nexus--resource--repository--terraform--group--repositories)
+* [`terraform_require_authentication`](#-nexus--resource--repository--terraform--group--terraform_require_authentication)
+* [`ensure`](#-nexus--resource--repository--terraform--group--ensure)
+* [`online`](#-nexus--resource--repository--terraform--group--online)
+* [`storage_blob_store_name`](#-nexus--resource--repository--terraform--group--storage_blob_store_name)
+* [`storage_strict_content_type_validation`](#-nexus--resource--repository--terraform--group--storage_strict_content_type_validation)
+
+##### <a name="-nexus--resource--repository--terraform--group--repositories"></a>`repositories`
+
+Data type: `Array[String[1], 1]`
+
+The member repositories, in the order Nexus looks for a provider or a module in them. Nexus
+refuses a member that does not exist: the members in the catalog are applied first.
+
+##### <a name="-nexus--resource--repository--terraform--group--terraform_require_authentication"></a>`terraform_require_authentication`
+
+Data type: `Boolean`
+
+Require a login to read the group, even where anonymous access is on.
+
+Default value: `false`
+
+##### <a name="-nexus--resource--repository--terraform--group--ensure"></a>`ensure`
+
+Data type: `Enum['present', 'absent']`
+
+Define if the resource should be created/present or deleted/absent.
+
+Default value: `'present'`
+
+##### <a name="-nexus--resource--repository--terraform--group--online"></a>`online`
+
+Data type: `Boolean`
+
+Enable this repository in nexus repository manager that it can be used.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--terraform--group--storage_blob_store_name"></a>`storage_blob_store_name`
+
+Data type: `String[1]`
+
+The name of the blobstore inside of nexus repository manager to be used. We suggest to use a own blobstore for each
+defined repository.
+
+Default value: `$title`
+
+##### <a name="-nexus--resource--repository--terraform--group--storage_strict_content_type_validation"></a>`storage_strict_content_type_validation`
+
+Data type: `Boolean`
+
+Validate that all content uploaded to this repository is of a MIME type appropriate for the repository format.
+
+Default value: `true`
+
+### <a name="nexus--resource--repository--terraform--hosted"></a>`nexus::resource::repository::terraform::hosted`
+
+A terraform hosted repository is a private registry for the Terraform providers and modules
+uploaded to it. Nexus signs the providers it serves with a PGP key, which Terraform checks.
+
+#### Examples
+
+##### A hosted repository for providers and modules built in house, signed with a PGP key
+
+```puppet
+# The key in Hiera, encrypted (eyaml), with lookup_options convert_to: Sensitive
+nexus::resource::repository::terraform::hosted { 'terraform-hosted':
+   terraform_signing_keypair => lookup('nexus_terraform_signing_keypair', Sensitive[String[1]]),
+}
+```
+
+#### Parameters
+
+The following parameters are available in the `nexus::resource::repository::terraform::hosted` defined type:
+
+* [`terraform_signing_keypair`](#-nexus--resource--repository--terraform--hosted--terraform_signing_keypair)
+* [`terraform_signing_passphrase`](#-nexus--resource--repository--terraform--hosted--terraform_signing_passphrase)
+* [`ensure`](#-nexus--resource--repository--terraform--hosted--ensure)
+* [`online`](#-nexus--resource--repository--terraform--hosted--online)
+* [`storage_blob_store_name`](#-nexus--resource--repository--terraform--hosted--storage_blob_store_name)
+* [`storage_strict_content_type_validation`](#-nexus--resource--repository--terraform--hosted--storage_strict_content_type_validation)
+* [`storage_write_policy`](#-nexus--resource--repository--terraform--hosted--storage_write_policy)
+* [`cleanup_policy_names`](#-nexus--resource--repository--terraform--hosted--cleanup_policy_names)
+
+##### <a name="-nexus--resource--repository--terraform--hosted--terraform_signing_keypair"></a>`terraform_signing_keypair`
+
+Data type: `Sensitive[String[1]]`
+
+The PGP private key (armored, like the output of gpg --export-secret-key --armor) Nexus signs
+with, as Sensitive (a plain string is refused, which keeps it out of the catalog stored by PuppetDB
+too). Nexus returns it: Puppet compares it as a secret, never shown, so a new key is sent at the
+next run. Nexus checks the key when it is saved: a malformed one is refused (400, Invalid GPG key
+format), which fails the resource.
+
+##### <a name="-nexus--resource--repository--terraform--hosted--terraform_signing_passphrase"></a>`terraform_signing_passphrase`
+
+Data type: `Optional[Sensitive[String[1]]]`
+
+The passphrase of the private key, if it has one, as Sensitive. Nexus does not return it: never
+compared, a new one is sent with the next change of another setting (or of the key).
+
+Default value: `undef`
+
+##### <a name="-nexus--resource--repository--terraform--hosted--ensure"></a>`ensure`
+
+Data type: `Enum['present', 'absent']`
+
+Define if the resource should be created/present or deleted/absent.
+
+Default value: `'present'`
+
+##### <a name="-nexus--resource--repository--terraform--hosted--online"></a>`online`
+
+Data type: `Boolean`
+
+Enable this repository in nexus repository manager that it can be used.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--terraform--hosted--storage_blob_store_name"></a>`storage_blob_store_name`
+
+Data type: `String[1]`
+
+The name of the blobstore inside of nexus repository manager to be used. We suggest to use a own blobstore for each
+defined repository.
+
+Default value: `$title`
+
+##### <a name="-nexus--resource--repository--terraform--hosted--storage_strict_content_type_validation"></a>`storage_strict_content_type_validation`
+
+Data type: `Boolean`
+
+Validate that all content uploaded to this repository is of a MIME type appropriate for the repository format.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--terraform--hosted--storage_write_policy"></a>`storage_write_policy`
+
+Data type: `Enum['allow', 'allow_once', 'deny', 'ALLOW', 'ALLOW_ONCE', 'DENY']`
+
+Controls if deployments of and updates to artifacts are allowed.
+
+Default value: `'ALLOW_ONCE'`
+
+##### <a name="-nexus--resource--repository--terraform--hosted--cleanup_policy_names"></a>`cleanup_policy_names`
+
+Data type: `Array[String[1]]`
+
+Apply a list of cleanup policies to the repository. Nexus refuses a policy that does not exist:
+the nexus_cleanup_policy resources named here are applied first (see nexus_repository).
+
+Default value: `[]`
+
+### <a name="nexus--resource--repository--terraform--proxy"></a>`nexus::resource::repository::terraform::proxy`
+
+A terraform proxy fetches the Terraform providers and modules of a registry, like the public
+Terraform registry, and serves the cached copies.
+
+The rest api of Nexus 3.98 takes terraform.requireAuthentication for a proxy but keeps it false:
+it is not a parameter here (the terraform group takes it).
+
+#### Examples
+
+##### Proxy the public Terraform registry
+
+```puppet
+nexus::resource::repository::terraform::proxy { 'terraform-registry':
+   proxy_remote_url => 'https://registry.terraform.io/',
+}
+```
+
+##### Proxy a private registry that takes a bearer token, sent with the first request
+
+```puppet
+nexus::resource::repository::terraform::proxy { 'terraform-private':
+   proxy_remote_url            => 'https://registry.example.com/',
+   authentication_bearer_token => Sensitive('the token'),
+   authentication_preemptive   => true,
+}
+```
+
+#### Parameters
+
+The following parameters are available in the `nexus::resource::repository::terraform::proxy` defined type:
+
+* [`proxy_remote_url`](#-nexus--resource--repository--terraform--proxy--proxy_remote_url)
+* [`ensure`](#-nexus--resource--repository--terraform--proxy--ensure)
+* [`http_client_blocked`](#-nexus--resource--repository--terraform--proxy--http_client_blocked)
+* [`http_client_auto_block`](#-nexus--resource--repository--terraform--proxy--http_client_auto_block)
+* [`authentication`](#-nexus--resource--repository--terraform--proxy--authentication)
+* [`authentication_bearer_token`](#-nexus--resource--repository--terraform--proxy--authentication_bearer_token)
+* [`authentication_preemptive`](#-nexus--resource--repository--terraform--proxy--authentication_preemptive)
+* [`negative_cache_enabled`](#-nexus--resource--repository--terraform--proxy--negative_cache_enabled)
+* [`negative_cache_time_to_live`](#-nexus--resource--repository--terraform--proxy--negative_cache_time_to_live)
+* [`online`](#-nexus--resource--repository--terraform--proxy--online)
+* [`proxy_content_max_age`](#-nexus--resource--repository--terraform--proxy--proxy_content_max_age)
+* [`proxy_metadata_max_age`](#-nexus--resource--repository--terraform--proxy--proxy_metadata_max_age)
+* [`storage_blob_store_name`](#-nexus--resource--repository--terraform--proxy--storage_blob_store_name)
+* [`storage_strict_content_type_validation`](#-nexus--resource--repository--terraform--proxy--storage_strict_content_type_validation)
+* [`cleanup_policy_names`](#-nexus--resource--repository--terraform--proxy--cleanup_policy_names)
+* [`routing_rule`](#-nexus--resource--repository--terraform--proxy--routing_rule)
+
+##### <a name="-nexus--resource--repository--terraform--proxy--proxy_remote_url"></a>`proxy_remote_url`
+
+Data type: `Stdlib::HTTPUrl`
+
+Terraform registry url like https://registry.terraform.io/.
+
+##### <a name="-nexus--resource--repository--terraform--proxy--ensure"></a>`ensure`
+
+Data type: `Enum['present', 'absent']`
+
+Define if the resource should be created/present or deleted/absent.
+
+Default value: `'present'`
+
+##### <a name="-nexus--resource--repository--terraform--proxy--http_client_blocked"></a>`http_client_blocked`
+
+Data type: `Boolean`
+
+Block outbound connections on the repository.
+
+Default value: `false`
+
+##### <a name="-nexus--resource--repository--terraform--proxy--http_client_auto_block"></a>`http_client_auto_block`
+
+Data type: `Boolean`
+
+Auto-block outbound connections on the repository if remote peer is detected as unreachable/unresponsive.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--terraform--proxy--authentication"></a>`authentication`
+
+Data type: `Optional[Variant[Nexus::Authentication, Sensitive[Nexus::Authentication]]]`
+
+Credentials for the remote registry, if it requires them (a username and a password, or ntlm).
+The password may be Sensitive: Nexus does not return it, so it is never compared nor shown, and a
+new one is sent with the next change of another setting. Give the whole hash as Sensitive to keep
+the password out of the catalog stored by PuppetDB too.
+
+Default value: `undef`
+
+##### <a name="-nexus--resource--repository--terraform--proxy--authentication_bearer_token"></a>`authentication_bearer_token`
+
+Data type: `Optional[Sensitive[String[1]]]`
+
+A bearer token for the remote registry, instead of authentication, as Sensitive (a plain string is
+refused). Nexus does not return it: never compared nor shown, a new one is sent with the next
+change of another setting.
+
+Default value: `undef`
+
+##### <a name="-nexus--resource--repository--terraform--proxy--authentication_preemptive"></a>`authentication_preemptive`
+
+Data type: `Optional[Boolean]`
+
+Send the credentials (authentication or authentication_bearer_token) with the first request,
+without waiting for the remote to ask for them. Left out, Puppet neither sends nor compares it
+(Nexus keeps false on a new repository).
+
+Default value: `undef`
+
+##### <a name="-nexus--resource--repository--terraform--proxy--negative_cache_enabled"></a>`negative_cache_enabled`
+
+Data type: `Boolean`
+
+Cache responses for content not present in the proxied repository.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--terraform--proxy--negative_cache_time_to_live"></a>`negative_cache_time_to_live`
+
+Data type: `Integer`
+
+How long to cache the fact that a file was not found in the repository (in minutes).
+
+Default value: `1440`
+
+##### <a name="-nexus--resource--repository--terraform--proxy--online"></a>`online`
+
+Data type: `Boolean`
+
+Enable this repository in nexus repository manager that it can be used.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--terraform--proxy--proxy_content_max_age"></a>`proxy_content_max_age`
+
+Data type: `Integer[-1]`
+
+Max age of content (providers and modules), in minutes.
+
+Default value: `1440`
+
+##### <a name="-nexus--resource--repository--terraform--proxy--proxy_metadata_max_age"></a>`proxy_metadata_max_age`
+
+Data type: `Integer[-1]`
+
+Max age of the repository metadata, in minutes.
+
+Default value: `1440`
+
+##### <a name="-nexus--resource--repository--terraform--proxy--storage_blob_store_name"></a>`storage_blob_store_name`
+
+Data type: `String[1]`
+
+The name of the blobstore inside of nexus repository manager to be used. We suggest to use a own blobstore for each
+defined repository.
+
+Default value: `$title`
+
+##### <a name="-nexus--resource--repository--terraform--proxy--storage_strict_content_type_validation"></a>`storage_strict_content_type_validation`
+
+Data type: `Boolean`
+
+Validate that all content uploaded to this repository is of a MIME type appropriate for the repository format.
+
+Default value: `true`
+
+##### <a name="-nexus--resource--repository--terraform--proxy--cleanup_policy_names"></a>`cleanup_policy_names`
+
+Data type: `Array[String[1]]`
+
+Apply a list of cleanup policies to the repository. Nexus refuses a policy that does not exist:
+the nexus_cleanup_policy resources named here are applied first (see nexus_repository).
+
+Default value: `[]`
+
+##### <a name="-nexus--resource--repository--terraform--proxy--routing_rule"></a>`routing_rule`
+
+Data type: `Optional[String[1]]`
+
+The name of a routing rule (see nexus_routing_rule) that limits which requests go to the remote.
+Nexus refuses a rule that does not exist: the nexus_routing_rule named here is applied first.
+
+Default value: `undef`
+
 ### <a name="nexus--resource--repository--yum--hosted"></a>`nexus::resource::repository::yum::hosted`
 
 Resource to manage yum hosted repository
@@ -4026,6 +4756,12 @@ Nexus refuses a repository naming a blobstore, a routing rule, a cleanup policy 
 member that does not exist: a repository is applied after the nexus_blobstore, the
 nexus_routing_rule, the nexus_cleanup_policy and the member nexus_repository resources it names.
 
+The secrets are merged into the attributes (nested hashes too) on every change, and never shown.
+Nexus does not return them, so they are not compared, but for the signing block of an alpine, an
+apt or a terraform repository (`alpineSigning`, `aptSigning` or `terraformSigning`): Nexus returns
+its private key, which is compared (secrets without a keypair remove the one Nexus holds), never
+its passphrase. Give that block in secrets: in the attributes, it is not compared.
+
 #### Properties
 
 The following properties are available in the `nexus_repository` type.
@@ -4054,7 +4790,7 @@ The format of the resource you want to manage
 
 Data type: `Optional[Sensitive[Hash[String[1], Data]]]`
 
-Settings Nexus does not return, like the password of the remote: merged into the attributes (nested hashes too) on every change, never compared nor shown.
+Settings Nexus does not return, like the password of the remote: merged into the attributes on every change, never shown, never compared but a signing keypair (see above).
 
 ##### `type`
 

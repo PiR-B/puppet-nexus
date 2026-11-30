@@ -461,6 +461,16 @@ left out of the catalog, as PuppetDB stores it. The admin password reaches the r
 credentials file the module writes the same way. A password property of a `nexus_capability` goes in its
 `secrets`; one Nexus holds but the manifest does not give is kept. The credentials of an S3 or Azure
 blobstore go in the `secrets` of its `nexus_blobstore`, which are sent but never compared nor shown.
+The signing key of an alpine, an apt or a terraform repository is a private key Nexus does return: it goes in
+`secrets` too, where it is compared (a new key in the manifest is sent at the next run) but never shown, and
+its passphrase is sent but never compared. A signing block without a key removes the key Nexus holds;
+`secrets` without a signing block leave it unmanaged. The alpine and terraform defined types take the key and its
+passphrase as `Sensitive` only. The bearer token of a terraform proxy is `Sensitive` only too, sent but never
+compared nor shown.
+
+A secret Nexus does not return (a passphrase, the password of a remote, a bearer token) is never compared, so
+changing only that secret changes nothing at the next run. To rotate one, change another setting of the same
+resource in the same run (for a signing passphrase, the key it protects).
 
 To change the admin password, set the new one in `nexus::config::admin::password` and the current one in
 `nexus::config::admin::previous_password` for the run that changes it: Puppet logs in with the previous

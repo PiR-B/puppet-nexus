@@ -78,4 +78,114 @@ RSpec.describe Puppet::Provider::NexusRepository::NexusRepository do
   it 'reports a hash where Nexus returns a scalar' do
     expect(insync('online' => { 'value' => true })).to be(false)
   end
+
+  context 'with the signing key of an alpine, an apt or a terraform repository' do
+    def sensitive(value)
+      Puppet::Pops::Types::PSensitiveType::Sensitive.new(value)
+    end
+
+    def read(format, type, name, body)
+      allow(transport).to receive(:get_request).with(context, 'repositories').and_return(response([{ 'name' => name, 'format' => format, 'type' => type }]))
+      allow(transport).to receive(:get_request).with(context, "repositories/#{format}/#{type}/#{name}").and_return(response(body))
+      provider.get(context, [name]).first
+    end
+
+    def signing_insync(is_secrets, should_secrets, format: 'alpine')
+      provider.insync?(context, 'apk', :secrets, { ensure: 'present', format: format, secrets: is_secrets }, { ensure: 'present', format: format, secrets: should_secrets })
+    end
+
+    it 'keeps the private key Nexus returns out of the attributes, as a secret' do
+      resource = read('alpine', 'proxy', 'apk', 'name' => 'apk', 'format' => 'alpine', 'type' => 'proxy', 'url' => 'u', 'online' => true,
+                                                'alpineSigning' => { 'keypair' => 'rsa-key', 'passphrase' => nil })
+      expect(resource[:attributes]).to eq('online' => true)
+      expect(resource[:secrets]).to be_a(Puppet::Pops::Types::PSensitiveType::Sensitive)
+      expect(resource[:secrets].unwrap).to eq('alpineSigning' => { 'keypair' => 'rsa-key' })
+      expect(resource.inspect).not_to include('rsa-key')
+    end
+
+    it 'reads a repository without a key, and no secret for the repositories without signing' do
+      expect(read('terraform', 'hosted', 'tf', 'online' => true, 'terraformSigning' => nil)[:secrets].unwrap).to eq('terraformSigning' => { 'keypair' => nil })
+      expect(read('terraform', 'proxy', 'tf-proxy', 'online' => true, 'terraform' => { 'requireAuthentication' => false })).not_to have_key(:secrets)
+      expect(read('raw', 'proxy', 'files', 'online' => true)).not_to have_key(:secrets)
+    end
+
+    it 'compares the key, not the passphrase Nexus does not return' do
+      held = sensitive('alpineSigning' => { 'keypair' => 'rsa-key' })
+      expect(signing_insync(held, sensitive('alpineSigning' => { 'keypair' => 'rsa-key', 'passphrase' => 'phrase' }))).to be(true)
+      expect(signing_insync(held, sensitive('alpineSigning' => { 'keypair' => 'new-key', 'passphrase' => nil }))).to be(false)
+    end
+
+    it 'reports a key the manifest removes or adds' do
+      expect(signing_insync(sensitive('alpineSigning' => { 'keypair' => 'rsa-key' }), sensitive('alpineSigning' => nil))).to be(false)
+      expect(signing_insync(sensitive('alpineSigning' => { 'keypair' => nil }), sensitive('alpineSigning' => { 'keypair' => 'rsa-key' }))).to be(false)
+      expect(signing_insync(sensitive('alpineSigning' => { 'keypair' => nil }), sensitive('alpineSigning' => nil))).to be(true)
+    end
+
+    it 'compares the terraform key under its own name' do
+      held = sensitive('terraformSigning' => { 'keypair' => 'pgp-key' })
+      expect(signing_insync(held, sensitive('terraformSigning' => { 'keypair' => 'pgp-key' }), format: 'terraform')).to be(true)
+      expect(signing_insync(held, sensitive('terraformSigning' => { 'keypair' => 'other' }), format: 'terraform')).to be(false)
+    end
+
+    it 'keeps the private key of a hosted apt repository out of the attributes, and reads none on a proxy' do
+      hosted = read('apt', 'hosted', 'debs', 'online' => true, 'apt' => { 'distribution' => 'trixie' },
+                                             'aptSigning' => { 'keypair' => 'pgp-key', 'passphrase' => nil })
+      expect(hosted[:attributes]).to eq('online' => true, 'apt' => { 'distribution' => 'trixie' })
+      expect(hosted[:secrets].unwrap).to eq('aptSigning' => { 'keypair' => 'pgp-key' })
+      expect(hosted.inspect).not_to include('pgp-key')
+      proxy = read('apt', 'proxy', 'debian', 'online' => true, 'aptSigning' => nil)
+      expect(proxy[:attributes]).to eq('online' => true)
+      expect(proxy[:secrets].unwrap).to eq('aptSigning' => { 'keypair' => nil })
+    end
+
+    it 'compares the apt key under its own name, and a proxy without a key stays in sync' do
+      held = sensitive('aptSigning' => { 'keypair' => 'pgp-key' })
+      expect(signing_insync(held, sensitive('aptSigning' => { 'keypair' => 'pgp-key', 'passphrase' => 'phrase' }), format: 'apt')).to be(true)
+      expect(signing_insync(held, sensitive('aptSigning' => { 'keypair' => 'other' }), format: 'apt')).to be(false)
+      expect(signing_insync(sensitive('aptSigning' => { 'keypair' => nil }), nil, format: 'apt')).to be(true)
+      expect(signing_insync(sensitive('aptSigning' => { 'keypair' => nil }), sensitive('httpClient' => { 'authentication' => { 'password' => 'p' } }), format: 'apt')).to be(true)
+    end
+
+    it 'reads no secret when Nexus returns no signing field at all, and then compares none' do
+      ['alpine', 'apt', 'terraform'].each do |format|
+        resource = read(format, 'hosted', "#{format}-repo", 'online' => true)
+        expect(resource).not_to have_key(:secrets)
+        should = { ensure: 'present', format: format, secrets: sensitive(described_class::SIGNING[format] => { 'keypair' => 'a-key' }) }
+        expect(provider.insync?(context, resource[:name], :secrets, resource, should)).to be(true)
+      end
+    end
+
+    it 'leaves the key unmanaged when the secrets have no signing block' do
+      held = sensitive('alpineSigning' => { 'keypair' => 'rsa-key' })
+      remote = { 'httpClient' => { 'authentication' => { 'password' => 'p' } } }
+      expect(signing_insync(held, sensitive(remote))).to be(true)
+      expect(signing_insync(held, remote)).to be(true)
+      expect(signing_insync(held, sensitive({}))).to be(true)
+      expect(signing_insync(held, sensitive(remote.merge('alpineSigning' => { 'keypair' => nil })))).to be(false)
+      expect(signing_insync(held, sensitive(remote.merge('alpineSigning' => { 'keypair' => 'rsa-key' })))).to be(true)
+    end
+
+    it 'reads the key from secrets given as a plain hash too' do
+      held = sensitive('alpineSigning' => { 'keypair' => 'rsa-key' })
+      expect(signing_insync(held, { 'alpineSigning' => { 'keypair' => 'rsa-key', 'passphrase' => 'phrase' } })).to be(true)
+      expect(signing_insync(held, { alpineSigning: { keypair: 'rsa-key' } })).to be(true)
+      expect(signing_insync(held, { 'alpineSigning' => { 'keypair' => 'new-key' } })).to be(false)
+      expect(signing_insync({ 'alpineSigning' => { 'keypair' => 'rsa-key' } }, sensitive('alpineSigning' => { 'keypair' => 'rsa-key' }))).to be(true)
+    end
+
+    it 'still never compares the secrets of the other formats' do
+      expect(provider.insync?(context, 'files', :secrets, { ensure: 'present', format: 'raw' }, { secrets: sensitive('x' => 'y') })).to be(true)
+    end
+
+    it 'sends the key and the passphrase merged into the attributes' do
+      expect(transport).to receive(:post_request).with(
+        context, 'repositories/alpine/group',
+        { 'online' => true, 'alpineSigning' => { 'keypair' => 'rsa-key', 'passphrase' => 'phrase' }, :name => 'apk' }
+      ).and_return(response({}))
+      provider.create(context, 'apk', {
+                        format: 'alpine', type: 'group', attributes: { 'online' => true },
+                        secrets: sensitive('alpineSigning' => { 'keypair' => 'rsa-key', 'passphrase' => 'phrase' }),
+                      })
+    end
+  end
 end
