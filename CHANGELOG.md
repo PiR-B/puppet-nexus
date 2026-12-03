@@ -147,6 +147,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and an LDAP user with the id of a local one (like an LDAP `admin`) was read too, the one Nexus listed first being
   compared. A user of another source the catalog names is looked up by its id; a local user whose id only an LDAP
   user has is created
+- `nexus_role`: a role is created with the keys of the rest api (camelCase, without `readOnly` and `source`), and an
+  update sends the attributes the manifest leaves out as Nexus has them: a description left out was cleared
 
 ## [5.0.1]
 ### Changed
