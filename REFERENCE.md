@@ -16,7 +16,6 @@
 * [`nexus::config::email`](#nexus--config--email): Manage the nexus repository manager email settings
 * [`nexus::config::eula`](#nexus--config--eula): Accept the end user license agreement of the community edition
 * [`nexus::config::http`](#nexus--config--http): Manage the outbound http client of nexus repository manager
-* [`nexus::config::postgresql_datastore`](#nexus--config--postgresql_datastore): Manage the nexus postgresql datastore settings
 * [`nexus::config::properties`](#nexus--config--properties): A short summary of the purpose of this class
 * [`nexus::config::realms`](#nexus--config--realms): Manage the active security realms of nexus repository manager
 * [`nexus::config::secrets`](#nexus--config--secrets): Manage the key nexus repository manager encrypts its secrets with
@@ -30,6 +29,7 @@
 * `nexus::config`: Configure nexus repository manager
 * `nexus::config::anonymous::user`: Manage the roles of the user anonymous requests run as
 * `nexus::config::device`: Manage the device of the rest api of nexus repository manager
+* `nexus::config::postgresql_datastore`: Manage the connection of nexus to its PostgreSQL database
 * `nexus::package`: Install the Nexus Repository Manager package
 * `nexus::plugin`: Base class used by plugin classes
 * `nexus::service`: Maintains the Nexus service
@@ -76,6 +76,7 @@
 * [`nexus_routing_rule`](#nexus_routing_rule): Manage a routing rule of nexus repository manager.
 * [`nexus_secrets_key`](#nexus_secrets_key): Have nexus repository manager encrypt its stored secrets again with a key.
 * [`nexus_setting`](#nexus_setting): Raw provider to set settings over the nexus repository manager rest api.  Please use nexus::config::* classes instead of this one directly.
+* [`nexus_store_properties`](#nexus_store_properties): The connection of nexus repository manager to the database of its data store.
 * [`nexus_task`](#nexus_task): Manage a scheduled task of nexus repository manager.
 * [`nexus_telemetry_acknowledgement`](#nexus_telemetry_acknowledgement): Acknowledge that the telemetry of nexus repository manager is mandatory.
 * [`nexus_truststore_certificate`](#nexus_truststore_certificate): Manage a certificate of the nexus repository manager truststore.
@@ -215,7 +216,9 @@ Set if this module should manage the work directory of the nexus repository mana
 
 Data type: `Boolean`
 
-Set if this module should manage datastore - Note that you need a licence for postgresql backend
+Set nexus.datastore.enabled in nexus.properties (versions before 3.71, where the data store is not
+the default) and, with the postgresql_* parameters, the connection to a PostgreSQL database (see
+nexus::config::postgresql_datastore).
 
 ##### <a name="-nexus--purge_installations"></a>`purge_installations`
 
@@ -278,15 +281,16 @@ Default value: `undef`
 
 Data type: `Optional[String[1]]`
 
-Postgresql Username - Only available in Sonatype Nexus Repository Pro
+The user Nexus connects to PostgreSQL as. A PostgreSQL data store needs Nexus Pro, or a Community
+Edition that supports it (3.98.3 was tested).
 
 Default value: `undef`
 
 ##### <a name="-nexus--postgresql_password"></a>`postgresql_password`
 
-Data type: `Optional[String[1]]`
+Data type: `Optional[Variant[String[1], Sensitive[String[1]]]]`
 
-Postgresql Password - Only available in Sonatype Nexus Repository Pro
+The password of that user. Give it as Sensitive to keep it out of the catalog PuppetDB stores.
 
 Default value: `undef`
 
@@ -294,8 +298,8 @@ Default value: `undef`
 
 Data type: `Optional[String[1]]`
 
-Postgresql jdbcUrl. Formatted as jdbc\:postgresql\://<database-host>\:<database-port>/nexus
-Only available in Sonatype Nexus Repository Pro
+The jdbc url of the database, like jdbc:postgresql://<database-host>:<database-port>/nexus (the form
+escaped as in the file, jdbc\:postgresql\://..., is accepted too).
 
 Default value: `undef`
 
@@ -741,10 +745,6 @@ Data type: `String`
 Appended to the user agent Nexus sends.
 
 Default value: `''`
-
-### <a name="nexus--config--postgresql_datastore"></a>`nexus::config::postgresql_datastore`
-
-Only available in Sonatype Nexus Repository Pro
 
 ### <a name="nexus--config--properties"></a>`nexus::config::properties`
 
@@ -5181,6 +5181,73 @@ Data type: `Array[String[1]]`
 The attributes whose list Nexus returns in an order of its own: compared in any order.
 
 Default value: `[]`
+
+### <a name="nexus_store_properties"></a>`nexus_store_properties`
+
+Nexus reads it from `<work_dir>/etc/fabric/nexus-store.properties` and, at every start, writes the
+file back in a form of its own (a time stamp, its key order, its escaping). The file is therefore
+compared by its values: the properties and the password given are set, the other properties Nexus
+wrote are kept. The password is compared with the one in the file, and never shown. The file is
+written in place, its owner and mode kept (a new file is readable by its owner only).
+
+Use the postgresql_* parameters of the class nexus rather than this type directly.
+
+#### Examples
+
+##### The PostgreSQL database of Nexus
+
+```puppet
+nexus_store_properties { '/opt/sonatype/sonatype-work/nexus3/etc/fabric/nexus-store.properties':
+  properties => {
+    'name'     => 'nexus',
+    'type'     => 'jdbc',
+    'jdbcUrl'  => 'jdbc:postgresql://db.example.com:5432/nexus',
+    'username' => 'nexus',
+  },
+  password   => Sensitive('secret'),
+}
+```
+
+#### Properties
+
+The following properties are available in the `nexus_store_properties` type.
+
+##### `ensure`
+
+Data type: `Enum[present, absent]`
+
+Whether the file should be present or absent.
+
+Default value: `present`
+
+##### `password`
+
+Data type: `Optional[Variant[String[1], Sensitive[String[1]]]]`
+
+The password property. Compared with the one in the file, never shown.
+
+##### `properties`
+
+Data type: `Hash[String[1], String]`
+
+The properties to set, plain or escaped as in the file (jdbc\:postgresql\://...). The other properties of the file are kept.
+
+Default value: `{}`
+
+#### Parameters
+
+The following parameters are available in the `nexus_store_properties` type.
+
+* [`name`](#-nexus_store_properties--name)
+
+##### <a name="-nexus_store_properties--name"></a>`name`
+
+namevar
+
+Data type: `Pattern[/\A\//]`
+_*this data type contains a regex that may not be accurately reflected in generated documentation_
+
+The absolute path of the properties file.
 
 ### <a name="nexus_task"></a>`nexus_task`
 

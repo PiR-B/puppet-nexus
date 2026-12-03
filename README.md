@@ -84,7 +84,26 @@ class role_nexus_server {
 
 Valid versions and revisions can be picked from the [official page](https://help.sonatype.com/repomanager3/download/download-archives---repository-manager-3)
 
-This module was tested with Nexus 3.88.0 and 3.98.3 (Community Edition, PostgreSQL datastore).
+This module was tested with Nexus 3.88.0 and 3.98.3 (Community Edition, on a PostgreSQL datastore and on H2).
+
+### PostgreSQL datastore
+With `manage_datastore` and the `postgresql_*` parameters, the module writes the connection of Nexus to its
+database in `<work_dir>/etc/fabric/nexus-store.properties`, the file Nexus reads, readable by the user of
+Nexus only. Nexus writes this file again at every start, in a form of its own (and, in 3.98, with the mode 0664,
+which the next run sets back to 0600 in a directory only that user reaches): it is compared by its values
+(`nexus_store_properties`), and a change of the connection restarts Nexus. Give the password as `Sensitive` to keep it out of the
+catalog PuppetDB stores. Moving an existing instance from H2 to PostgreSQL is a migration of the database
+(Sonatype's database migrator), not only a change of this file.
+
+```puppet
+class { 'nexus':
+  version             => '3.98.3-01',
+  manage_datastore    => true,
+  postgresql_jdbcurl  => 'jdbc:postgresql://db.example.com:5432/nexus',
+  postgresql_username => 'nexus',
+  postgresql_password => Sensitive('secret'),
+}
+```
 
 ### Nginx proxy
 The following is setup for using the

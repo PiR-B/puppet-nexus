@@ -114,6 +114,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `nexus_task` needs `type` only for a present task: a task is removed by its name alone
 
 ### Fixed
+- The PostgreSQL datastore (`manage_datastore` with the `postgresql_*` parameters): the connection was written with
+  `file_line` into `<install_root>/nexus-<version>/etc/fabric/nexus-store.properties`, a file Nexus does not read, with
+  the password in clear in the catalog and the mode of the file unmanaged. It is now set in
+  `<work_dir>/etc/fabric/nexus-store.properties` by the new `nexus_store_properties` type, which compares the file by
+  its values (Nexus writes it again at every start, mode 0664 in 3.98), the file 0600 in a directory 0700, and Nexus
+  is restarted on a change of the connection only; `postgresql_password` accepts a `Sensitive`;
+  the file in the version directory is removed. The parameters no longer say "Pro only"
 - The transport honours `protocol` (https, with the certificate authorities of the system beside Puppet's) and `uri`
   (a Nexus under a context path) of the device's connection: every request went to `http://<address>:<port>/service/rest/`
 - `nexus_blobstore`: a blobstore was never created and attribute changes were never applied

@@ -1,33 +1,54 @@
-# @summary Manage the nexus postgresql datastore settings
+# @summary Manage the connection of nexus to its PostgreSQL database
 #
-# Only available in Sonatype Nexus Repository Pro
+# Nexus reads the connection of its data store from `<work_dir>/etc/fabric/nexus-store.properties`
+# and writes the file again at every start, in a form of its own and with the mode 0664 (3.98): the
+# file is compared by its values (see nexus_store_properties), and a change of the connection, only,
+# restarts Nexus. The directory is reachable by the user of Nexus only, and the file is set back to
+# 0600 at the next run (a change that restarts nothing). The password stays out of the catalog
+# PuppetDB stores when it is given as Sensitive.
+#
+# The file earlier versions of this module wrote in the version directory, which Nexus does not
+# read, is removed.
+#
+# @api private
 #
 class nexus::config::postgresql_datastore {
   assert_private()
 
-  $nexus_store_properties_file = "${nexus::install_root}/nexus-${nexus::version}/etc/fabric/nexus-store.properties"
+  $fabric_directory = "${nexus::work_dir}/etc/fabric"
+  $store_file = "${fabric_directory}/nexus-store.properties"
 
-  # Nexus >=3.x do no necesarily have a properties file in place to
-  # modify. Make sure that there is at least a minmal file there
-  file { $nexus_store_properties_file:
+  file { $fabric_directory:
+    ensure => directory,
+    owner  => $nexus::user,
+    group  => $nexus::group,
+    mode   => '0700',
+  }
+
+  file { $store_file:
     ensure => file,
+    owner  => $nexus::user,
+    group  => $nexus::group,
+    mode   => '0600',
+    backup => false,
   }
 
-  file_line { 'nexus-postgresql-username':
-    path  => $nexus_store_properties_file,
-    match => '^username=',
-    line  => "username=${nexus::postgresql_username}",
+  nexus_store_properties { $store_file:
+    properties => {
+      'name'     => 'nexus',
+      'type'     => 'jdbc',
+      'jdbcUrl'  => $nexus::postgresql_jdbcurl,
+      'username' => $nexus::postgresql_username,
+    },
+    password   => $nexus::postgresql_password,
+    require    => File[$store_file],
+    notify     => Class['nexus::service'],
   }
 
-  file_line { 'nexus-postgresql-password':
-    path  => $nexus_store_properties_file,
-    match => '^password=',
-    line  => "password=${nexus::postgresql_password}",
-  }
-
-  file_line { 'nexus-postgresql-jdbcurl':
-    path  => $nexus_store_properties_file,
-    match => '^jdbcUrl=',
-    line  => "jdbcUrl=${nexus::postgresql_jdbcurl}",
+  if $nexus::version {
+    file { "${nexus::install_root}/nexus-${nexus::version}/etc/fabric/nexus-store.properties":
+      ensure => absent,
+      backup => false,
+    }
   }
 }
