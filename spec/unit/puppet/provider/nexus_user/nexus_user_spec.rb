@@ -17,7 +17,12 @@ RSpec.describe Puppet::Provider::NexusUser::NexusUser do
   end
 
   before(:each) do
-    allow(transport).to receive(:get_request).with(context, 'security/users').and_return(response([]))
+    allow(transport).to receive(:get_request).with(context, 'security/users?source=default').and_return(response([]))
+    # the user ci exists, for the updates called on their own
+    allow(transport).to receive(:get_request).with(context, 'security/users?source=default&userId=ci').and_return(
+      response([{ 'userId' => 'ci', 'firstName' => 'CI', 'lastName' => 'Pipeline', 'emailAddress' => 'ci@example.com', 'source' => 'default',
+                  'status' => 'active', 'readOnly' => false, 'roles' => ['nx-anonymous'], 'externalRoles' => [] }]),
+    )
     allow(transport).to receive(:build_uri).with('status').and_return(URI('http://nexus.example.com/service/rest/v1/status'))
     allow(transport).to receive(:build_options) { |credentials| { basic_auth: { user: credentials[0], password: credentials[1] } } }
     allow(Puppet.runtime).to receive(:[]).and_call_original
@@ -142,7 +147,7 @@ RSpec.describe Puppet::Provider::NexusUser::NexusUser do
     end
 
     it 'reads the user of that source from Nexus, and sends the attributes the manifest leaves out as Nexus has them' do
-      expect(transport).to receive(:get_request).with(context, 'security/users').and_return(response(users))
+      expect(transport).to receive(:get_request).with(context, 'security/users?source=default&userId=jdoe').and_return(response(users))
       expect(transport).to receive(:put_request).with(
         context, 'security/users/jdoe',
         { userId: 'jdoe', firstName: 'J', lastName: 'Doe', emailAddress: 'jdoe@example.com', source: 'default', status: 'disabled', roles: ['team'], externalRoles: [] }
@@ -155,7 +160,7 @@ RSpec.describe Puppet::Provider::NexusUser::NexusUser do
       allow(context).to receive(:updating).with('jdoe').and_yield
       allow(transport).to receive(:put_request).and_return(response({}))
       provider.set(context, 'jdoe' => { is: { ensure: 'present', user_id: 'jdoe', source: 'default', roles: ['old'] }, should: { ensure: 'present', user_id: 'jdoe', status: 'active' } })
-      expect(transport).to receive(:get_request).with(context, 'security/users').and_return(response(users))
+      expect(transport).to receive(:get_request).with(context, 'security/users?source=default&userId=jdoe').and_return(response(users))
       expect(transport).to receive(:put_request).with(context, 'security/users/jdoe', hash_including(firstName: 'J', roles: ['team'])).and_return(response({}))
       provider.update(context, 'jdoe', { user_id: 'jdoe', source: 'default', status: 'disabled' })
     end
@@ -274,10 +279,48 @@ RSpec.describe Puppet::Provider::NexusUser::NexusUser do
   end
 
   it 'reads and canonicalizes the roles sorted, whatever order Nexus returns them in' do
-    allow(transport).to receive(:get_request).with(context, 'security/users').and_return(
+    allow(transport).to receive(:get_request).with(context, 'security/users?source=default').and_return(
       response([{ 'userId' => 'ci', 'roles' => ['nx-anonymous', 'nx-admin'], 'externalRoles' => ['b', 'a'] }]),
     )
     expect(provider.get(context).first).to include(roles: ['nx-admin', 'nx-anonymous'], external_roles: ['a', 'b'])
     expect(provider.canonicalize(context, [{ user_id: 'ci', roles: ['nx-anonymous', 'nx-admin'] }])).to eq([{ user_id: 'ci', roles: ['nx-admin', 'nx-anonymous'] }])
+  end
+
+  describe 'the users read' do
+    let(:local_admin) { { 'userId' => 'admin', 'source' => 'default', 'status' => 'active', 'readOnly' => false, 'roles' => ['nx-admin'], 'externalRoles' => [] } }
+    let(:ldap_admin) { { 'userId' => 'admin', 'source' => 'LDAP', 'status' => 'active', 'readOnly' => true, 'roles' => [], 'externalRoles' => ['staff'] } }
+    let(:ldap_user) { { 'userId' => 'jdoe', 'source' => 'LDAP', 'status' => 'active', 'readOnly' => true, 'roles' => [], 'externalRoles' => ['staff'] } }
+    let(:ldap_prefix) { { 'userId' => 'jdoe2', 'source' => 'LDAP', 'status' => 'active', 'readOnly' => true, 'roles' => [], 'externalRoles' => [] } }
+
+    before(:each) do
+      allow(transport).to receive(:get_request).with(context, 'security/users?source=default').and_return(response([local_admin]))
+    end
+
+    it 'are the local ones: no external source (LDAP) is queried, and an LDAP user with the id of a local one is not read' do
+      expect(transport).not_to receive(:get_request).with(context, 'security/users')
+      expect(transport).not_to receive(:get_request).with(context, start_with('security/users?userId='))
+      expect(provider.get(context).map { |user| [user[:user_id], user[:source]] }).to eq([['admin', 'default']])
+      expect(provider.get(context, ['admin']).map { |user| [user[:user_id], user[:source]] }).to eq([['admin', 'default']])
+    end
+
+    it 'include a user of another source the catalog names, looked up by its exact id' do
+      expect(transport).to receive(:get_request).with(context, 'security/users?userId=jdoe').and_return(response([ldap_user, ldap_prefix]))
+      expect(provider.get(context, ['jdoe']).map { |user| [user[:user_id], user[:source]] }).to eq([['admin', 'default'], ['jdoe', 'LDAP']])
+    end
+
+    it 'never take an external user for a local one the search also returns' do
+      allow(transport).to receive(:get_request).with(context, 'security/users?userId=ci').and_return(response([local_admin.merge('userId' => 'ci')]))
+      expect(provider.get(context, ['ci']).map { |user| user[:user_id] }).to eq(['admin'])
+    end
+
+    it 'make a local user whose id only an LDAP user has yet, rather than update the LDAP one' do
+      allow_set
+      allow(context).to receive(:updating).with('admin').and_yield
+      allow(transport).to receive(:get_request).with(context, 'security/users?source=default&userId=admin').and_return(response([]))
+      expect(transport).not_to receive(:put_request)
+      expect(transport).to receive(:post_request).with(context, 'security/users', hash_including(userId: 'admin', source: 'default', roles: ['nx-admin'])).and_return(response({}))
+      is = provider.canonicalize(context, [provider.keys_to_snake_case(ldap_admin.merge('ensure' => 'present'))]).first
+      provider.set(context, 'admin' => { is: is, should: user.merge(ensure: 'present', user_id: 'admin', roles: ['nx-admin']) })
+    end
   end
 end
