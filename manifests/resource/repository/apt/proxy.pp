@@ -36,7 +36,7 @@
 #   The name of a routing rule (see nexus_routing_rule) that limits which requests go to the remote.
 #   Nexus refuses a rule that does not exist: the nexus_routing_rule named here is applied first.
 #
-# @example
+# @example A proxy of Debian
 #   nexus::resource::repository::apt::proxy { 'apt-debian':
 #      apt_distribution => $facts['os']['distro']['codename'],
 #      proxy_remote_url => 'https://deb.debian.org/debian/',

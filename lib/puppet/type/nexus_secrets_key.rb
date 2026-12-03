@@ -24,7 +24,7 @@ Puppet::ResourceApi.register_type(
     key file, so this is reported, not prevented. Never change the value of a key id; give a new key
     a new id (see nexus::config::secrets).
 
-    @example
+    @example Encrypt the secrets with the key key-2026
       nexus_secrets_key { 'key-2026': }
   EOS
   features: ['custom_insync', 'simple_get_filter'],

@@ -19,7 +19,7 @@
 # @param password
 #   The password of the administrator. If not given there will be generated a random password.
 #
-# @example
+# @example With the defaults
 #   include nexus::config::admin
 #
 class nexus::config::admin (

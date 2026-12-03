@@ -32,7 +32,7 @@
 #   The name of a routing rule (see nexus_routing_rule) that limits which requests go to the remote.
 #   Nexus refuses a rule that does not exist: the nexus_routing_rule named here is applied first.
 #
-# @example
+# @example A proxy of Oracle Linux
 #   nexus::resource::repository::yum::proxy { 'yum-oracle-latest':
 #      proxy_remote_url => 'https://yum.oracle.com/repo/OracleLinux/OL7/latest/x86_64/',
 #   }

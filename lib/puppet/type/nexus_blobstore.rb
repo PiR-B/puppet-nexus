@@ -5,7 +5,7 @@ require 'puppet/resource_api'
 Puppet::ResourceApi.register_type(
   name: 'nexus_blobstore',
   docs: <<~EOS,
-        Raw provider to configure blobstore over the nexus repository manager rest api.
+        @summary Raw provider to configure blobstore over the nexus repository manager rest api.
 
         Please use the defined types instead of this one directly.
 

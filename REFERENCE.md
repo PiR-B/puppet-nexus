@@ -63,7 +63,7 @@
 
 ### Resource types
 
-* [`nexus_blobstore`](#nexus_blobstore): Raw provider to configure blobstore over the nexus repository manager rest api.  Please use the defined types instead of this one directly.  
+* [`nexus_blobstore`](#nexus_blobstore): Raw provider to configure blobstore over the nexus repository manager rest api.
 * [`nexus_capability`](#nexus_capability): Manage a capability of nexus repository manager, like the base url.
 * [`nexus_cleanup_policy`](#nexus_cleanup_policy): Manage a cleanup policy of nexus repository manager.
 * [`nexus_content_selector`](#nexus_content_selector): Manage a content selector of nexus repository manager.
@@ -75,7 +75,7 @@
 * [`nexus_role`](#nexus_role): Manage nexus repository roles
 * [`nexus_routing_rule`](#nexus_routing_rule): Manage a routing rule of nexus repository manager.
 * [`nexus_secrets_key`](#nexus_secrets_key): Have nexus repository manager encrypt its stored secrets again with a key.
-* [`nexus_setting`](#nexus_setting): Raw provider to set settings over the nexus repository manager rest api.  Please use nexus::config::* classes instead of this one directly.
+* [`nexus_setting`](#nexus_setting): Raw provider to set settings over the nexus repository manager rest api.
 * [`nexus_store_properties`](#nexus_store_properties): The connection of nexus repository manager to the database of its data store.
 * [`nexus_task`](#nexus_task): Manage a scheduled task of nexus repository manager.
 * [`nexus_telemetry_acknowledgement`](#nexus_telemetry_acknowledgement): Acknowledge that the telemetry of nexus repository manager is mandatory.
@@ -103,7 +103,7 @@ Install and configure Sonatype Nexus Repository Manager 3.
 
 #### Examples
 
-##### 
+##### A version to install
 
 ```puppet
 class{ 'nexus':
@@ -309,7 +309,7 @@ Manage the nexus repository manager administrator account
 
 #### Examples
 
-##### 
+##### With the defaults
 
 ```puppet
 include nexus::config::admin
@@ -397,7 +397,7 @@ from a public proxy, while the clients that ask without a token (the containerd 
 
 #### Examples
 
-##### 
+##### With the defaults
 
 ```puppet
 include nexus::config::anonymous
@@ -502,7 +502,7 @@ Removes the default repositories for maven and nuget
 
 #### Examples
 
-##### 
+##### Remove the default repositories
 
 ```puppet
 include nexus::config::default_repositories
@@ -514,7 +514,7 @@ Manage the nexus repository manager email settings
 
 #### Examples
 
-##### 
+##### With the defaults
 
 ```puppet
 include nexus::config::email
@@ -752,7 +752,7 @@ A description of what this class does
 
 #### Examples
 
-##### 
+##### Included by the class nexus
 
 ```puppet
 include nexus::config::properties
@@ -1015,7 +1015,7 @@ Install the composer repository format plugin
 
 #### Examples
 
-##### 
+##### The composer plugin of an older Nexus
 
 ```puppet
 class { 'nexus':
@@ -1046,7 +1046,7 @@ Resource to manage (local) file blobstore
 
 #### Examples
 
-##### 
+##### A file blobstore in the work directory
 
 ```puppet
 nexus::resource::blobstore::file { 'apt-hosted': }
@@ -1499,7 +1499,7 @@ Resource to manage apt proxy repository
 
 #### Examples
 
-##### 
+##### A proxy of Debian
 
 ```puppet
 nexus::resource::repository::apt::proxy { 'apt-debian':
@@ -1811,7 +1811,7 @@ Resource to manage docker group repository
 
 #### Examples
 
-##### 
+##### A group of a hosted and a proxy repository
 
 ```puppet
 nexus::resource::repository::docker::group { 'docker-group':
@@ -1935,7 +1935,7 @@ Resource to manage docker hosted repository
 
 #### Examples
 
-##### 
+##### A hosted repository
 
 ```puppet
 nexus::resource::repository::docker::hosted { 'docker-hosted':
@@ -2084,7 +2084,7 @@ Resource to manage docker proxy repository
 
 #### Examples
 
-##### 
+##### A proxy of Docker Hub
 
 ```puppet
 nexus::resource::repository::docker::proxy { 'docker-docker.io':
@@ -2482,7 +2482,7 @@ Resource to manage npm group repository
 
 #### Examples
 
-##### 
+##### A group of a hosted and a proxy repository
 
 ```puppet
 nexus::resource::repository::npm::group { 'npm-group':
@@ -2550,7 +2550,7 @@ Resource to manage npm hosted repository
 
 #### Examples
 
-##### 
+##### A hosted repository
 
 ```puppet
 nexus::resource::repository::npm::hosted { 'npm-hosted': }
@@ -2632,7 +2632,7 @@ Resource to manage npm proxy repository
 
 #### Examples
 
-##### 
+##### A proxy of the npm registry
 
 ```puppet
 nexus::resource::repository::npm::proxy { 'npm-npmjs.org':
@@ -2787,7 +2787,7 @@ Resource to manage PyPi proxy repository
 
 #### Examples
 
-##### 
+##### A proxy of PyPI
 
 ```puppet
 nexus::resource::repository::pypi::proxy { 'pypi.org':
@@ -3016,7 +3016,7 @@ Resource to manage raw hosted repository
 
 #### Examples
 
-##### 
+##### A hosted repository
 
 ```puppet
 nexus::resource::repository::raw::hosted { 'raw-hosted': }
@@ -3271,7 +3271,7 @@ Resource to manage RubyGems proxy repository
 
 #### Examples
 
-##### 
+##### A proxy of RubyGems
 
 ```puppet
 nexus::resource::repository::rubygems::proxy { 'rubygems.org':
@@ -3774,7 +3774,7 @@ Resource to manage yum hosted repository
 
 #### Examples
 
-##### 
+##### A hosted repository
 
 ```puppet
 nexus::resource::repository::yum::hosted { 'yum-hosted':
@@ -3876,7 +3876,7 @@ Resource to manage yum proxy repository
 
 #### Examples
 
-##### 
+##### A proxy of Oracle Linux
 
 ```puppet
 nexus::resource::repository::yum::proxy { 'yum-oracle-latest':
@@ -4019,8 +4019,6 @@ Default value: `undef`
 ## Resource types
 
 ### <a name="nexus_blobstore"></a>`nexus_blobstore`
-
-Raw provider to configure blobstore over the nexus repository manager rest api.
 
 Please use the defined types instead of this one directly.
 
@@ -4320,7 +4318,7 @@ Please use the class nexus::config::eula instead of this type directly.
 
 #### Examples
 
-##### 
+##### Accept the end user license agreement
 
 ```puppet
 nexus_eula { 'community':
@@ -5081,7 +5079,7 @@ a new id (see nexus::config::secrets).
 
 #### Examples
 
-##### 
+##### Encrypt the secrets with the key key-2026
 
 ```puppet
 nexus_secrets_key { 'key-2026': }
@@ -5130,8 +5128,6 @@ How long to keep asking while Nexus does not know the key yet, in seconds.
 Default value: `300`
 
 ### <a name="nexus_setting"></a>`nexus_setting`
-
-Raw provider to set settings over the nexus repository manager rest api.
 
 Please use nexus::config::* classes instead of this one directly.
 
@@ -5378,7 +5374,7 @@ Please use the class nexus::config::telemetry instead of this type directly.
 
 #### Examples
 
-##### 
+##### Acknowledge the mandatory telemetry
 
 ```puppet
 nexus_telemetry_acknowledgement { 'mandatory':

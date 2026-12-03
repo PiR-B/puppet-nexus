@@ -15,7 +15,7 @@ Puppet::ResourceApi.register_type(
 
     Please use the class nexus::config::eula instead of this type directly.
 
-    @example
+    @example Accept the end user license agreement
       nexus_eula { 'community':
         accepted => true,
       }

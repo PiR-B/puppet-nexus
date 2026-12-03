@@ -14,7 +14,7 @@ Puppet::ResourceApi.register_type(
 
     Please use the class nexus::config::telemetry instead of this type directly.
 
-    @example
+    @example Acknowledge the mandatory telemetry
       nexus_telemetry_acknowledgement { 'mandatory':
         acknowledged => true,
       }

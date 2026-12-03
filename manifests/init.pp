@@ -57,7 +57,7 @@
 #   The jdbc url of the database, like jdbc:postgresql://<database-host>:<database-port>/nexus (the form
 #   escaped as in the file, jdbc\:postgresql\://..., is accepted too).
 #
-# @example
+# @example A version to install
 #   class{ 'nexus':
 #     version => '3.37.3-02',
 #   }

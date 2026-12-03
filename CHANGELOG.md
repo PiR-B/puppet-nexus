@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [6.0.0]
 ### Breaking changes
 - A change Nexus refuses fails the resource and the run (it was logged, and the run reported a successful change)
 - The class `nexus` collects every rest api type to order it after the service and the managed admin user: the
@@ -70,6 +70,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `terraform::proxy` (the other proxy defined types take neither: Nexus 3.98 takes preemptive for a few formats only)
 
 ### Changed
+- `metadata.json`: version 6.0.0, `puppetlabs/stdlib` below 11, `puppet/archive` below 10 and `puppet/extlib` below 9
+  (the specs run with stdlib 10.2.0, archive 9.0.0 and extlib 8.5.0), Debian 13
+- Every example of the reference has a title
 - `nexus_repository` and `nexus_blobstore` compare only the attributes set in the manifest: fields added
   to the rest api answers by newer Nexus versions, and credentials Nexus never returns, no longer report a
   change on every run
