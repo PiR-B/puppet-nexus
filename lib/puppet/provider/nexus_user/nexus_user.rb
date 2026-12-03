@@ -146,7 +146,7 @@ class Puppet::Provider::NexusUser::NexusUser < Puppet::ResourceApi::SimpleProvid
   def login?(context, name, password)
     Puppet.runtime[:http].get(
       context.transport.build_uri('status'),
-      options: { basic_auth: { user: name, password: unwrap(password) } },
+      options: context.transport.build_options([name, unwrap(password)]),
     ).success?
   end
 end

@@ -111,6 +111,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `nexus_task` needs `type` only for a present task: a task is removed by its name alone
 
 ### Fixed
+- The transport honours `protocol` (https, with the certificate authorities of the system beside Puppet's) and `uri`
+  (a Nexus under a context path) of the device's connection: every request went to `http://<address>:<port>/service/rest/`
 - `nexus_blobstore`: a blobstore was never created and attribute changes were never applied
   (the custom comparison tested the resource title instead of the property)
 - `nexus_blobstore`: the S3 secret access key (and an Azure account key) no longer report a change
