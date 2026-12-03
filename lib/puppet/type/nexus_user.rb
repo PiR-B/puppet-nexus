@@ -24,6 +24,10 @@ Puppet::ResourceApi.register_type(
         user, the names, the email address, the status, the roles and the password a manifest leaves out
         keep what Nexus has. A user is removed by its name alone.
 
+        Only the local users (source default) are read, but a user the catalog names that is not a local
+        one is looked up by its id in every source, so that the roles of a user of an external source (like
+        LDAP) can be managed with `source => 'LDAP'`. `puppet resource nexus_user` lists the local users.
+
         ```puppet
         # the built-in anonymous user (nobody logs in as it): its roles only
         nexus_user { 'anonymous':
@@ -35,7 +39,7 @@ Puppet::ResourceApi.register_type(
         }
         ```
   EOS
-  features: ['canonicalize', 'custom_insync'],
+  features: ['canonicalize', 'custom_insync', 'simple_get_filter'],
   # Nexus refuses a user with a role that does not exist
   autorequire: {
     nexus_role: '$roles'

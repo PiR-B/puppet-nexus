@@ -143,6 +143,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `nexus_repository`: a refused update no longer invalidates the cache of the repository before failing; a refused
   cache invalidation or index rebuild is reported as a warning (it was silent); an update that only sends the secrets
   again schedules no index rebuild
+- `nexus_user` reads the local users only (`?source=default`): every run queried each LDAP server for its users,
+  and an LDAP user with the id of a local one (like an LDAP `admin`) was read too, the one Nexus listed first being
+  compared. A user of another source the catalog names is looked up by its id; a local user whose id only an LDAP
+  user has is created
 
 ## [5.0.1]
 ### Changed

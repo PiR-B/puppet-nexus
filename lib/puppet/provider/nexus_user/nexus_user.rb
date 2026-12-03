@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'erb'
 require 'puppet/resource_api/simple_provider'
 require_relative '../../../puppet_x/nexus/device'
 
@@ -42,14 +43,17 @@ class Puppet::Provider::NexusUser::NexusUser < Puppet::ResourceApi::SimpleProvid
     end
   end
 
-  # Return all existing users as resources
-  def get(context)
-    res = context.transport.get_request(context, 'security/users')
+  # Return the users as resources: the local users of Nexus (source default). Listing every source
+  # would query each external one (an LDAP server) at every run, and an external user may have the id
+  # of a local one (an LDAP admin beside the local admin). A user asked for by name that is not a local
+  # one is looked up by its id in every source (once per run and user, for the users of an external
+  # source the catalog manages). A local user comes first.
+  def get(context, names = nil)
+    users = read_users(context, 'source=default')
+    Array(names).each do |name|
+      next if users.any? { |user| user[:user_id] == name }
 
-    raise Puppet::ResourceError, res.body unless res.success?
-
-    users = Puppet::Util::Json.load(res.body).map do |user|
-      keys_to_snake_case(user.merge({ 'ensure' => 'present' }))
+      users += read_users(context, "userId=#{ERB::Util.url_encode(name)}").select { |user| user[:user_id] == name && !local?(user) }
     end
     canonicalize(context, users)
   end
@@ -91,7 +95,11 @@ class Puppet::Provider::NexusUser::NexusUser < Puppet::ResourceApi::SimpleProvid
   # user is sent with no external roles, whatever Nexus returned
   def update(context, name, should)
     refuse_external_roles(name, should)
-    current = current_user(context, name, should[:source] || 'default').reject { |key, _| [:ensure, :read_only].include?(key) }
+    current = current_user(context, name, should[:source] || 'default')
+    # A local user whose id only a user of an external source has yet: made
+    return create(context, name, should) if current.empty? && local?(should)
+
+    current = current.reject { |key, _| [:ensure, :read_only].include?(key) }
     user = current.merge(should.compact)
     user[:external_roles] = [] if local?(user)
     res = context.transport.put_request(context, "security/users/#{name}", keys_to_camelcase(user.reject { |key, _| key == :password }))
@@ -125,12 +133,22 @@ class Puppet::Provider::NexusUser::NexusUser < Puppet::ResourceApi::SimpleProvid
     (user[:source] || 'default').to_s == 'default'
   end
 
-  # The user as set found it, else as Nexus has it now (update called on its own): the one of that
-  # source, as a local user and an LDAP user may have the same id
+  # The user of that source, as a local user and an LDAP user may have the same id: as set found it,
+  # else as Nexus has it now (update called on its own, or set found the user of another source)
   def current_user(context, name, source)
-    return @current[name] if @current&.key?(name)
+    found = @current && @current[name]
+    return found if found.is_a?(Hash) && found[:ensure].to_s == 'present' && (found[:source] || 'default').to_s == source.to_s
 
-    get(context).find { |user| user[:user_id] == name && user[:source] == source } || {}
+    query = "source=#{ERB::Util.url_encode(source)}&userId=#{ERB::Util.url_encode(name)}"
+    read_users(context, query).find { |user| user[:user_id] == name && user[:source].to_s == source.to_s } || {}
+  end
+
+  def read_users(context, query)
+    res = context.transport.get_request(context, "security/users?#{query}")
+
+    raise Puppet::ResourceError, res.body unless res.success?
+
+    Puppet::Util::Json.load(res.body).map { |user| keys_to_snake_case(user.merge({ 'ensure' => 'present' })) }
   end
 
   # Whether the user can log in: the status of the manifest, else the one Nexus has
