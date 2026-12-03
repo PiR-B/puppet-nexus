@@ -49,18 +49,25 @@ class Puppet::Provider::NexusRole::NexusRole < Puppet::ResourceApi::SimpleProvid
     end
   end
 
+  # The role as Nexus has it, for update: the attributes a manifest leaves out keep their value
+  def set(context, changes)
+    @current = changes.transform_values { |change| change[:is] }
+    super
+  ensure
+    @current = nil
+  end
+
   # Creates new role if they not exist yet
   def create(context, name, should)
-    should[:name] = name
-    res = context.transport.post_request(context, 'security/roles', should)
+    res = context.transport.post_request(context, 'security/roles', body(name, should))
     raise Puppet::ResourceError, res.body unless res.success?
   end
 
-  # Update already existing role
+  # Update already existing role. The rest api replaces the whole role: the attributes the manifest
+  # leaves out (like the description) are sent as Nexus has them
   def update(context, name, should)
-    should[:name] = name
-    should[:id] = name
-    res = context.transport.put_request(context, "security/roles/#{name}", keys_to_camelcase(should))
+    current = (@current && @current[name]) || get(context).find { |role| role[:id] == name } || {}
+    res = context.transport.put_request(context, "security/roles/#{name}", body(name, current.merge(should.compact)))
     raise Puppet::ResourceError, res.body unless res.success?
   end
 
@@ -68,5 +75,13 @@ class Puppet::Provider::NexusRole::NexusRole < Puppet::ResourceApi::SimpleProvid
   def delete(context, name)
     res = context.transport.delete_request(context, "security/roles/#{name}")
     raise Puppet::ResourceError, res.body unless res.success?
+  end
+
+  private
+
+  # The role as the rest api takes it, in camelCase, its name being its id; whether it is read only and
+  # its source are for Nexus to say
+  def body(name, role)
+    keys_to_camelcase(role.reject { |key, _| [:ensure, :read_only, :source].include?(key) }.merge(id: name, name: name))
   end
 end
