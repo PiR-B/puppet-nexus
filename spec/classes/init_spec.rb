@@ -81,6 +81,30 @@ describe 'nexus', type: :class do
           it { is_expected.to contain_class('nexus::config::admin').that_requires('Class[nexus::service]') }
         end
 
+        context 'with the protection against server side request forgery, included after the class as the README does' do
+          include ProviderHelpers
+
+          let(:post_condition) do
+            <<~PUPPET
+              class { 'nexus::config::ssrf_protection': allowed_domains => ['smtp.example.com'] }
+              include nexus::config::http
+              nexus_ldap_server { 'directory': host => 'ldap.example.com', port => 389, search_base => 'dc=example,dc=com' }
+              nexus_capability { 'baseurl': properties => { 'url' => 'https://nexus.example.com' } }
+              nexus::resource::repository::raw::hosted { 'files': }
+              nexus_repository_webhook { 'files': repository => 'files', events => ['component'], url => 'https://hooks.example.com' }
+            PUPPET
+          end
+
+          it { is_expected.to compile.with_all_deps }
+          it { is_expected.to contain_nexus_setting('security/ssrf-protection').that_comes_before('Nexus_setting[email]') }
+          it { is_expected.to contain_nexus_setting('security/ssrf-protection').that_comes_before('Nexus_setting[http]') }
+          it { is_expected.to contain_nexus_setting('security/ssrf-protection').that_comes_before('Nexus_ldap_server[directory]') }
+          it { is_expected.to contain_nexus_setting('security/ssrf-protection').that_comes_before('Nexus_capability[baseurl]') }
+          it { is_expected.to contain_nexus_setting('security/ssrf-protection').that_comes_before('Nexus_repository_webhook[files]') }
+          it { is_expected.to contain_nexus_setting('security/ssrf-protection').that_comes_before('Nexus_repository[files]') }
+          it { is_expected.to contain_nexus_setting('security/ssrf-protection').that_requires('Class[nexus::config::admin]') }
+        end
+
         context 'with a repository, a role naming its privileges and the anonymous user given that role' do
           include ProviderHelpers
 

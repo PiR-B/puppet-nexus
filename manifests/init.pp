@@ -135,6 +135,16 @@ class nexus (
   -> Nexus_repository <| ensure == 'absent' |>
   -> Nexus_blobstore <| ensure == 'absent' |>
 
+  # Newer Nexus versions refuse a private or a loopback address unless nexus::config::ssrf_protection
+  # allows it: that setting comes before the other settings (the email one names an smtp host) and
+  # before the LDAP servers, capabilities and webhooks, which may name such an address too. The
+  # repositories come after every setting.
+  Nexus_setting <| title == 'security/ssrf-protection' |>
+  -> Nexus_setting <| title != 'security/ssrf-protection' |>
+  Nexus_setting <| title == 'security/ssrf-protection' |> -> Nexus_ldap_server <| |>
+  Nexus_setting <| title == 'security/ssrf-protection' |> -> Nexus_capability <| |>
+  Nexus_setting <| title == 'security/ssrf-protection' |> -> Nexus_repository_webhook <| |>
+
   $api_ready -> Nexus_capability <| |>
   $api_ready -> Nexus_cleanup_policy <| |>
   $api_ready -> Nexus_content_selector <| |>

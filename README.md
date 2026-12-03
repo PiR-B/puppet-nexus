@@ -386,7 +386,9 @@ is set back), and take effect on the Nexus versions that have the setting:
   reached without it, the timeout and the retries).
 * `nexus::config::ssrf_protection`: the private and loopback addresses Nexus may connect to on behalf
   of a setting, like an smtp server on the local network. Allow an address or a host name one by one:
-  Nexus 3.98 stores a range without applying it.
+  Nexus 3.98 stores a range without applying it. The setting is applied before the other settings, the
+  LDAP servers, the capabilities and the webhooks, so that they may name an allowed address in the same
+  run: do not order `Class['nexus']` before this class.
 * `nexus::config::secrets`: the key Nexus encrypts its stored secrets with, instead of its default key.
   Puppet writes the key file and the `nexus.secrets.file` property, restarts Nexus, then has it encrypt
   the stored secrets again with the key (`nexus_secrets_key`). To rotate it, move the current key to
