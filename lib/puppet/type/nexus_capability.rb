@@ -14,9 +14,9 @@ Puppet::ResourceApi.register_type(
     managed by nexus_repository_webhook and are left out here.
 
     The properties are the whole set: one left out of the manifest is removed. A password property
-    (like the secret of the global webhook, webhook.global) goes in secrets: Nexus returns it masked, so it is never compared
-    nor shown, and a new one is sent with the next change of another setting; one Nexus holds but
-    neither the properties nor the secrets give is kept. Nexus adds the
+    (like the secret of the global webhook, webhook.global) goes in secrets: Nexus returns it masked, so it is never shown, and
+    it is sent again when it differs from the one last sent; one Nexus holds but neither the
+    properties nor the secrets give is kept. Nexus adds the
     capabilities it needs itself (node identity, scheduler...): leave those alone.
 
     @example The url of Nexus behind a reverse proxy
@@ -52,7 +52,7 @@ Puppet::ResourceApi.register_type(
     },
     secrets: {
       type: 'Optional[Sensitive[Hash[String[1], Scalar]]]',
-      desc: 'The password properties, which Nexus returns masked: sent with the properties on every change, never compared nor shown.',
+      desc: 'The password properties, which Nexus returns masked: sent with the properties on every change and again when they differ from the ones last sent, never shown.',
       sensitive: true
     }
   },

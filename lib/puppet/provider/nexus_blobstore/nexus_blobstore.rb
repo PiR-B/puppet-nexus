@@ -2,6 +2,7 @@
 
 require 'puppet/resource_api/simple_provider'
 require_relative '../../../puppet_x/nexus/device'
+require_relative '../../../puppet_x/nexus/sent_secrets'
 
 # Implementation for the nexus_blobstore type using the Resource API.
 class Puppet::Provider::NexusBlobstore::NexusBlobstore < Puppet::ResourceApi::SimpleProvider
@@ -39,6 +40,8 @@ class Puppet::Provider::NexusBlobstore::NexusBlobstore < Puppet::ResourceApi::Si
     res = context.transport.post_request(context, "blobstores/#{should[:type]}", attributes)
 
     raise Puppet::ResourceError, res.body unless res.success?
+
+    PuppetX::Nexus::SentSecrets.sent('nexus_blobstore', name, should[:secrets])
   end
 
   # Update blobstore settings on existing blobstore
@@ -46,6 +49,8 @@ class Puppet::Provider::NexusBlobstore::NexusBlobstore < Puppet::ResourceApi::Si
     res = context.transport.put_request(context, "blobstores/#{should[:type]}/#{name}", with_secrets(should))
 
     raise Puppet::ResourceError, res.body unless res.success?
+
+    PuppetX::Nexus::SentSecrets.sent('nexus_blobstore', name, should[:secrets])
   end
 
   # Delete blobstore which is set to absent
@@ -53,6 +58,8 @@ class Puppet::Provider::NexusBlobstore::NexusBlobstore < Puppet::ResourceApi::Si
     res = context.transport.delete_request(context, "blobstores/#{name}")
 
     raise Puppet::ResourceError, res.body unless res.success?
+
+    PuppetX::Nexus::SentSecrets.forget('nexus_blobstore', name)
   end
 
   def canonicalize(_context, resources)
@@ -62,11 +69,11 @@ class Puppet::Provider::NexusBlobstore::NexusBlobstore < Puppet::ResourceApi::Si
   end
 
   # Compare only what the manifest sets: a field the rest api does not return (a credential like
-  # an S3 secret access key or an Azure account key) is skipped. Every other property gets the
-  # default comparison (nil), ensure included.
-  def insync?(context, _name, property_name, is_hash, should_hash)
-    # Nexus does not return the secrets
-    return true if property_name == :secrets
+  # an S3 secret access key or an Azure account key) is skipped. Nexus does not return the secrets:
+  # they are compared with the ones last sent (see PuppetX::Nexus::SentSecrets). Every other property
+  # gets the default comparison (nil), ensure included.
+  def insync?(context, name, property_name, is_hash, should_hash)
+    return PuppetX::Nexus::SentSecrets.insync?('nexus_blobstore', name, should_hash[:secrets]) if property_name == :secrets
     return nil unless property_name == :attributes
 
     context.debug('Checking whether attributes are out of sync')

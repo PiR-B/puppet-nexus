@@ -16,13 +16,13 @@
 #   Auto-block outbound connections on the repository if remote peer is detected as unreachable/unresponsive.
 # @param authentication
 #   Credentials for the remote registry, if it requires them (a username and a password, or ntlm).
-#   The password may be Sensitive: Nexus does not return it, so it is never compared nor shown, and a
-#   new one is sent with the next change of another setting. Give the whole hash as Sensitive to keep
+#   The password may be Sensitive: Nexus does not return it, so it is never shown, and it is sent
+#   again when it differs from the one last sent (see the README, Passwords). Give the whole hash as Sensitive to keep
 #   the password out of the catalog stored by PuppetDB too.
 # @param authentication_bearer_token
 #   A bearer token for the remote registry, instead of authentication, as Sensitive (a plain string is
-#   refused). Nexus does not return it: never compared nor shown, a new one is sent with the next
-#   change of another setting.
+#   refused). Nexus does not return it: it is sent again when it differs from the one last sent,
+#   never shown.
 # @param authentication_preemptive
 #   Send the credentials (authentication or authentication_bearer_token) with the first request,
 #   without waiting for the remote to ask for them. Left out, Puppet neither sends nor compares it
@@ -93,7 +93,7 @@ define nexus::resource::repository::terraform::proxy (
   }
 
   # Nexus does not return the password nor the bearer token of the remote: they are sent as secrets,
-  # never compared nor shown
+  # never shown
   if $authentication {
     $remote_authentication = unwrap($authentication) + { 'password' => undef } + $preemptive
     $secrets = Sensitive({ 'httpClient' => { 'authentication' => { 'password' => unwrap(unwrap($authentication)['password']) } } })

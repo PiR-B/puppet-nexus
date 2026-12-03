@@ -4,6 +4,7 @@ require 'erb'
 require 'puppet/resource_api/simple_provider'
 require_relative '../../../puppet_x/nexus/device'
 require_relative '../../../puppet_x/nexus/insync'
+require_relative '../../../puppet_x/nexus/sent_secrets'
 
 # Implementation for the nexus_capability type using the Resource API.
 #
@@ -42,11 +43,12 @@ class Puppet::Provider::NexusCapability::NexusCapability < Puppet::ResourceApi::
     end
   end
 
-  # The secrets are never compared. The password properties Nexus returns masked are held by Nexus:
-  # they are left out of the comparison of the properties. A removed attribute is reported on ensure
-  # (see PuppetX::Nexus::Insync); every other property gets the default comparison (nil).
-  def insync?(_context, _name, property_name, is_hash, should_hash)
-    return true if property_name == :secrets
+  # Nexus returns the secrets masked: they are compared with the ones last sent (see
+  # PuppetX::Nexus::SentSecrets). The password properties Nexus returns masked are held by Nexus: they
+  # are left out of the comparison of the properties. A removed attribute is reported on ensure (see
+  # PuppetX::Nexus::Insync); every other property gets the default comparison (nil).
+  def insync?(_context, name, property_name, is_hash, should_hash)
+    return PuppetX::Nexus::SentSecrets.insync?('nexus_capability', name, should_hash[:secrets]) if property_name == :secrets
     return unmasked(should_hash[:properties], is_hash[:properties]) == unmasked(is_hash[:properties], is_hash[:properties]) if property_name == :properties
 
     PuppetX::Nexus::Insync.removed(property_name, is_hash, should_hash, [:notes], [:enabled, :notes, :properties])
@@ -57,6 +59,8 @@ class Puppet::Provider::NexusCapability::NexusCapability < Puppet::ResourceApi::
     res = context.transport.post_request(context, ENDPOINT, body(name, should))
 
     raise Puppet::ResourceError, res.body unless res.success?
+
+    PuppetX::Nexus::SentSecrets.sent('nexus_capability', name, should[:secrets])
   end
 
   # The rest api replaces the whole capability: a password property Nexus holds that neither the
@@ -70,12 +74,16 @@ class Puppet::Provider::NexusCapability::NexusCapability < Puppet::ResourceApi::
     res = context.transport.put_request(context, "#{ENDPOINT}/#{ERB::Util.url_encode(capability['id'])}", request)
 
     raise Puppet::ResourceError, res.body unless res.success?
+
+    PuppetX::Nexus::SentSecrets.sent('nexus_capability', name, should[:secrets])
   end
 
   def delete(context, name)
     res = context.transport.delete_request(context, "#{ENDPOINT}/#{ERB::Util.url_encode(current(context, name)['id'])}")
 
     raise Puppet::ResourceError, res.body unless res.success?
+
+    PuppetX::Nexus::SentSecrets.forget('nexus_capability', name)
   end
 
   private

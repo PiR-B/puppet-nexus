@@ -89,7 +89,15 @@ RSpec.describe Puppet::Provider::NexusCapability::NexusCapability do
       expect(provider.insync?(context, 'webhook.global', :properties, is, { properties: { 'url' => 'https://hooks.example.com' } })).to be(true)
       expect(provider.insync?(context, 'webhook.global', :properties, is, { properties: { 'url' => 'https://hooks.example.com', 'secret' => 'x' } })).to be(true)
       expect(provider.insync?(context, 'webhook.global', :properties, is, { properties: { 'url' => 'https://other.example.com' } })).to be(false)
+    end
+
+    it 'compares the secrets with the ones last sent' do
+      expect(provider.insync?(context, 'webhook.global', :secrets, is, { secrets: { 'secret' => 'x' } })).to eq([false, PuppetX::Nexus::SentSecrets::UNRECORDED])
+      allow(transport).to receive(:post_request).and_return(response({}))
+      provider.create(context, 'webhook.global', { enabled: true, properties: { 'url' => 'https://hooks.example.com' },
+                                                   secrets: Puppet::Pops::Types::PSensitiveType::Sensitive.new({ 'secret' => 'x' }) })
       expect(provider.insync?(context, 'webhook.global', :secrets, is, { secrets: { 'secret' => 'x' } })).to be(true)
+      expect(provider.insync?(context, 'webhook.global', :secrets, is, { secrets: { 'secret' => 'rotated' } })).to eq([false, PuppetX::Nexus::SentSecrets::CHANGED])
     end
 
     it 'sends the secrets with the properties' do

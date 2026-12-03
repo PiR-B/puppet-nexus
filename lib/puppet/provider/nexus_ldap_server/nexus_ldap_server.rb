@@ -4,6 +4,7 @@ require 'erb'
 require 'puppet/resource_api/simple_provider'
 require_relative '../../../puppet_x/nexus/device'
 require_relative '../../../puppet_x/nexus/insync'
+require_relative '../../../puppet_x/nexus/sent_secrets'
 
 # Implementation for the nexus_ldap_server type using the Resource API.
 class Puppet::Provider::NexusLdapServer::NexusLdapServer < Puppet::ResourceApi::SimpleProvider
@@ -75,10 +76,11 @@ class Puppet::Provider::NexusLdapServer::NexusLdapServer < Puppet::ResourceApi::
     value
   end
 
-  # Nexus does not return the bind password: it is never compared. A removed attribute is reported
-  # on ensure (see PuppetX::Nexus::Insync); every other property gets the default comparison (nil).
-  def insync?(_context, _name, property_name, is_hash, should_hash)
-    return true if property_name == :auth_password
+  # Nexus does not return the bind password: it is compared with the one last sent (see
+  # PuppetX::Nexus::SentSecrets). A removed attribute is reported on ensure (see PuppetX::Nexus::Insync);
+  # every other property gets the default comparison (nil).
+  def insync?(_context, name, property_name, is_hash, should_hash)
+    return PuppetX::Nexus::SentSecrets.insync?('nexus_ldap_server', name, should_hash[:auth_password]) if property_name == :auth_password
 
     PuppetX::Nexus::Insync.removed(property_name, is_hash, should_hash, FIELDS.keys, FIELDS.keys)
   end
@@ -87,6 +89,8 @@ class Puppet::Provider::NexusLdapServer::NexusLdapServer < Puppet::ResourceApi::
     res = context.transport.post_request(context, ENDPOINT, body(name, should))
 
     raise Puppet::ResourceError, res.body unless res.success?
+
+    PuppetX::Nexus::SentSecrets.sent('nexus_ldap_server', name, should[:auth_password])
   end
 
   # The rest api needs the id of the server and the bind password again
@@ -97,12 +101,16 @@ class Puppet::Provider::NexusLdapServer::NexusLdapServer < Puppet::ResourceApi::
     res = context.transport.put_request(context, "#{ENDPOINT}/#{ERB::Util.url_encode(name)}", body(name, should).merge('id' => server['id']))
 
     raise Puppet::ResourceError, res.body unless res.success?
+
+    PuppetX::Nexus::SentSecrets.sent('nexus_ldap_server', name, should[:auth_password])
   end
 
   def delete(context, name)
     res = context.transport.delete_request(context, "#{ENDPOINT}/#{ERB::Util.url_encode(name)}")
 
     raise Puppet::ResourceError, res.body unless res.success?
+
+    PuppetX::Nexus::SentSecrets.forget('nexus_ldap_server', name)
   end
 
   private

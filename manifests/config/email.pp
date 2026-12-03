@@ -10,8 +10,8 @@
 # @param username
 #   The username to connect to the smtp server.
 # @param password
-#   The password to connect to the smtp server. Nexus does not return it: it is never compared nor
-#   shown, and a new one is sent with the next change of another setting. Give it as Sensitive to keep
+#   The password to connect to the smtp server. Nexus does not return it: it is never shown, and it
+#   is sent again when it differs from the one last sent. Give it as Sensitive to keep
 #   it out of the catalog PuppetDB stores.
 # @param from_address
 #   The email address used to set as From-Header.

@@ -51,8 +51,12 @@ RSpec.describe Puppet::Provider::NexusRepositoryWebhook::NexusRepositoryWebhook 
     provider.update(context, 'images', webhook)
   end
 
-  it 'never compares the secret, which Nexus returns masked' do
+  it 'compares the secret, which Nexus returns masked, with the one last sent' do
+    expect(provider.insync?(context, 'images', :secret, {}, { secret: 'key' })).to eq([false, PuppetX::Nexus::SentSecrets::UNRECORDED])
+    allow(transport).to receive(:put_request).and_return(response({}))
+    provider.update(context, 'images', webhook.merge(secret: Puppet::Pops::Types::PSensitiveType::Sensitive.new('key')))
     expect(provider.insync?(context, 'images', :secret, {}, { secret: 'key' })).to be(true)
+    expect(provider.insync?(context, 'images', :secret, {}, { secret: 'rotated' })).to eq([false, PuppetX::Nexus::SentSecrets::CHANGED])
     expect(provider.insync?(context, 'images', :url, {}, {})).to be_nil
   end
 

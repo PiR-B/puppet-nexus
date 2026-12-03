@@ -451,8 +451,8 @@ set again when the login fails; the password of a disabled user is not compared.
 create a user only: an existing user managed without one (like the built-in `anonymous`) keeps its password,
 and a user is removed by its name alone. The bind password of a
 `nexus_ldap_server`, the smtp password of `nexus::config::email`, the password of the http proxy and the
-password of a proxy repository's remote (`authentication`) are sent with every change but never compared:
-a new one is sent with the next change of another setting. The password of a `nexus_user` or of a
+password of a proxy repository's remote (`authentication`) are sent with every change, and again when they
+differ from the ones last sent (see below). The password of a `nexus_user` or of a
 `nexus_ldap_server` is not shown in the logs, the debug output or the reports, also when the manifest does
 not give it as `Sensitive`. Give every password as `Sensitive` all the same (in Hiera, `lookup_options`
 with `convert_to: Sensitive`), and a hash holding one (the `authentication` of a proxy repository, a proxy
@@ -460,17 +460,22 @@ of `nexus::config::http`, `nexus::config::secrets::previous_keys`) as a whole `S
 left out of the catalog, as PuppetDB stores it. The admin password reaches the rest api through a
 credentials file the module writes the same way. A password property of a `nexus_capability` goes in its
 `secrets`; one Nexus holds but the manifest does not give is kept. The credentials of an S3 or Azure
-blobstore go in the `secrets` of its `nexus_blobstore`, which are sent but never compared nor shown.
+blobstore go in the `secrets` of its `nexus_blobstore`, which are sent but never shown.
 The signing key of an alpine, an apt or a terraform repository is a private key Nexus does return: it goes in
 `secrets` too, where it is compared (a new key in the manifest is sent at the next run) but never shown, and
-its passphrase is sent but never compared. A signing block without a key removes the key Nexus holds;
+its passphrase is sent like the other secrets. A signing block without a key removes the key Nexus holds;
 `secrets` without a signing block leave it unmanaged. The alpine and terraform defined types take the key and its
 passphrase as `Sensitive` only. The bearer token of a terraform proxy is `Sensitive` only too, sent but never
-compared nor shown.
+shown.
 
-A secret Nexus does not return (a passphrase, the password of a remote, a bearer token) is never compared, so
-changing only that secret changes nothing at the next run. To rotate one, change another setting of the same
-resource in the same run (for a signing passphrase, the key it protects).
+A secret Nexus does not return (a bind or smtp password, the password of a remote, a passphrase, a bearer token,
+the `secrets` of a setting, a blobstore, a capability or a repository, the secret of a webhook) cannot be
+compared with the one Nexus holds. After each change it sends, the module records a keyed digest (HMAC-SHA256)
+of these secrets per resource, never the secrets themselves, in `<vardir>/nexus/sent_secrets.json` (Puppet's
+state directory, readable by its owner only); a secret that differs from the one last sent is sent again at the
+next run, alone if nothing else changed. A resource with no record yet (the first run after an upgrade from a
+version without the record, or after the file is lost) has its secrets sent once. The record cannot see a secret
+changed in the web interface: change it in the manifest instead.
 
 To change the admin password, set the new one in `nexus::config::admin::password` and the current one in
 `nexus::config::admin::previous_password` for the run that changes it: Puppet logs in with the previous

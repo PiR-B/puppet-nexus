@@ -10,8 +10,8 @@
 #   Auto-block outbound connections on the repository if remote peer is detected as unreachable/unresponsive.
 # @param authentication
 #   Credentials for the remote repository, if it requires them.
-#   The password may be Sensitive: Nexus does not return it, so it is never compared nor shown, and a
-#   new one is sent with the next change of another setting. Give the whole hash as Sensitive to keep
+#   The password may be Sensitive: Nexus does not return it, so it is never shown, and it is sent
+#   again when it differs from the one last sent (see the README, Passwords). Give the whole hash as Sensitive to keep
 #   the password out of the catalog stored by PuppetDB too.
 # @param negative_cache_enabled
 #   Cache responses for content not present in the proxied repository.
@@ -56,7 +56,7 @@ define nexus::resource::repository::composer::proxy (
   Array[String[1]] $cleanup_policy_names = [],
   Optional[String[1]] $routing_rule = undef,
 ) {
-  # Nexus does not return the password of the remote: it is sent as a secret, never compared nor shown
+  # Nexus does not return the password of the remote: it is sent as a secret, never shown
   if $authentication {
     $remote_authentication = unwrap($authentication) + { 'password' => undef }
     $secrets = Sensitive({ 'httpClient' => { 'authentication' => { 'password' => unwrap(unwrap($authentication)['password']) } } })

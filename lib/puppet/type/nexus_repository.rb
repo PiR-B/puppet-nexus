@@ -18,10 +18,10 @@ Puppet::ResourceApi.register_type(
         nexus_routing_rule, the nexus_cleanup_policy and the member nexus_repository resources it names.
 
         The secrets are merged into the attributes (nested hashes too) on every change, and never shown.
-        Nexus does not return them, so they are not compared, but for the signing block of an alpine, an
-        apt or a terraform repository (`alpineSigning`, `aptSigning` or `terraformSigning`): Nexus returns
-        its private key, which is compared (secrets without a keypair remove the one Nexus holds), never
-        its passphrase. Give that block in secrets: in the attributes, it is not compared.
+        Nexus does not return them: they are sent again when they differ from the ones last sent. The
+        signing block of an alpine, an apt or a terraform repository (`alpineSigning`, `aptSigning` or
+        `terraformSigning`) is also compared with the private key Nexus returns (secrets without a keypair
+        remove the one Nexus holds). Give that block in secrets: in the attributes, it is not compared.
   EOS
   features: ['custom_insync', 'simple_get_filter'],
   attributes: {
@@ -51,7 +51,7 @@ Puppet::ResourceApi.register_type(
     },
     secrets: {
       type: 'Optional[Sensitive[Hash[String[1], Data]]]',
-      desc: 'Settings Nexus does not return, like the password of the remote: merged into the attributes on every change, never shown, never compared but a signing keypair (see above).',
+      desc: 'Settings Nexus does not return, like the password of the remote: merged into the attributes on every change, sent again when they differ from the ones last sent, never shown.',
       sensitive: true
     }
   },

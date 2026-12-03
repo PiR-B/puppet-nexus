@@ -31,7 +31,7 @@ Puppet::ResourceApi.register_type(
     },
     secrets: {
       type: 'Optional[Sensitive[Hash[String[1], Data]]]',
-      desc: 'Settings Nexus does not return, like the secret access key of an S3 bucket: merged into the attributes (nested hashes too) on every change, never compared nor shown.',
+      desc: 'Settings Nexus does not return, like the secret access key of an S3 bucket: merged into the attributes on every change, sent again when they differ from the ones last sent.',
       sensitive: true
     },
     attributes: {

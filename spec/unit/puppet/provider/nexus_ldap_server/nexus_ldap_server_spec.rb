@@ -49,8 +49,43 @@ RSpec.describe Puppet::Provider::NexusLdapServer::NexusLdapServer do
     expect(instance.parameter(:auth_password).should).to be_a(Puppet::Pops::Types::PSensitiveType::Sensitive)
   end
 
-  it 'never compares the bind password, which Nexus does not return' do
-    expect(provider.insync?(context, 'directory', :auth_password, {}, { auth_password: 'secret' })).to be(true)
+  describe 'the bind password, which Nexus does not return' do
+    let(:sensitive) { ->(value) { Puppet::Pops::Types::PSensitiveType::Sensitive.new(value) } }
+
+    def insync(password)
+      provider.insync?(context, 'directory', :auth_password, { ensure: 'present' }, { ensure: 'present', auth_password: password })
+    end
+
+    it 'is sent once when there is no record of the one last sent, then compared with it' do
+      expect(insync(sensitive.call('secret'))).to eq([false, PuppetX::Nexus::SentSecrets::UNRECORDED])
+      allow(transport).to receive(:put_request).and_return(response({}))
+      provider.update(context, 'directory', { protocol: 'ldap', auth_password: sensitive.call('secret') })
+      expect(insync(sensitive.call('secret'))).to be(true)
+      expect(insync(nil)).to be(true)
+    end
+
+    it 'is sent again when it is rotated, though nothing else changes' do
+      allow(transport).to receive(:post_request).and_return(response({}))
+      provider.create(context, 'directory', { protocol: 'ldap', auth_password: sensitive.call('secret') })
+      expect(insync(sensitive.call('rotated'))).to eq([false, PuppetX::Nexus::SentSecrets::CHANGED])
+      expect(transport).to receive(:put_request).with(context, 'security/ldap/directory', hash_including('authPassword' => 'rotated', 'id' => 'x1')).and_return(response({}))
+      provider.update(context, 'directory', { protocol: 'ldap', auth_password: sensitive.call('rotated') })
+      expect(insync(sensitive.call('rotated'))).to be(true)
+    end
+
+    it 'is not recorded as sent when Nexus refuses the change' do
+      allow(transport).to receive(:put_request).and_return(response('refused', success: false))
+      expect { provider.update(context, 'directory', { protocol: 'ldap', auth_password: 'secret' }) }.to raise_error(Puppet::ResourceError, 'refused')
+      expect(insync('secret')).to eq([false, PuppetX::Nexus::SentSecrets::UNRECORDED])
+    end
+
+    it 'is forgotten with the server' do
+      allow(transport).to receive(:put_request).and_return(response({}))
+      allow(transport).to receive(:delete_request).and_return(response(''))
+      provider.update(context, 'directory', { protocol: 'ldap', auth_password: 'secret' })
+      provider.delete(context, 'directory')
+      expect(insync('secret')).to eq([false, PuppetX::Nexus::SentSecrets::UNRECORDED])
+    end
   end
 
   it 'fails for a server that is not found' do

@@ -40,8 +40,15 @@ RSpec.describe Puppet::Provider::NexusBlobstore::NexusBlobstore do
     expect(insync({ 'path' => 'npm' }, { 'path' => '/opt/sonatype-work/nexus3/blobs/pypi' })).to be(false)
   end
 
-  it 'never compares the secrets, which Nexus does not return' do
-    expect(provider.insync?(context, 'store', :secrets, {}, { secrets: { 'x' => 'y' } })).to be(true)
+  it 'compares the secrets, which Nexus does not return, with the ones last sent' do
+    secrets = Puppet::Pops::Types::PSensitiveType::Sensitive.new({ 'bucketConfiguration' => { 'bucketSecurity' => { 'secretAccessKey' => 'secret' } } })
+    rotated = Puppet::Pops::Types::PSensitiveType::Sensitive.new({ 'bucketConfiguration' => { 'bucketSecurity' => { 'secretAccessKey' => 'rotated' } } })
+    expect(provider.insync?(context, 'store', :secrets, {}, { secrets: secrets })).to eq([false, PuppetX::Nexus::SentSecrets::UNRECORDED])
+    allow(transport).to receive(:put_request).and_return(response({}))
+    provider.update(context, 'store', { type: 's3', attributes: {}, secrets: secrets })
+    expect(provider.insync?(context, 'store', :secrets, {}, { secrets: secrets })).to be(true)
+    expect(provider.insync?(context, 'store', :secrets, {}, { secrets: rotated })).to eq([false, PuppetX::Nexus::SentSecrets::CHANGED])
+    expect(provider.insync?(context, 'store', :secrets, {}, {})).to be(true)
   end
 
   it 'sends the secrets merged into the attributes' do
