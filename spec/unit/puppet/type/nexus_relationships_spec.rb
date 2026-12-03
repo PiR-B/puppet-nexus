@@ -211,4 +211,25 @@ describe 'nexus resource relationships' do
     webhook = add(:nexus_repository_webhook, 'images', repository: 'docker-hosted', events: ['component'], url: 'https://hooks.example.com/a')
     expect(required_by(webhook)).to contain_exactly('Nexus_repository[docker-hosted]')
   end
+
+  context 'with an LDAP server and certificates of the truststore' do
+    def ldap(attributes = {})
+      add(:nexus_ldap_server, 'directory', { protocol: 'ldaps', host: 'ldap.example.com', port: 636, search_base: 'dc=example,dc=com' }.merge(attributes))
+    end
+
+    before(:each) do
+      add(:nexus_truststore_certificate, 'ldap-ca', pem: 'pem')
+      add(:nexus_truststore_certificate, 'old-ca', ensure: 'absent')
+    end
+
+    it 'applies a server that checks its certificate against the truststore after the certificates added to it' do
+      expect(required_by(ldap(use_trust_store: true))).to contain_exactly('Nexus_truststore_certificate[ldap-ca]')
+    end
+
+    it 'gives a server that does not use the truststore, or is being removed, no requirement' do
+      expect(required_by(ldap(use_trust_store: false))).to be_empty
+      catalog.remove_resource(catalog.resource('Nexus_ldap_server[directory]'))
+      expect(required_by(ldap(use_trust_store: true, ensure: 'absent'))).to be_empty
+    end
+  end
 end

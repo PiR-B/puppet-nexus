@@ -149,6 +149,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   user has is created
 - `nexus::config::ssrf_protection` is applied before the other settings, the LDAP servers, the capabilities and the
   webhooks: an smtp host it allows (the README's example) was refused at the first run and set at the second
+- `nexus_ldap_server` with `use_trust_store` is applied after the `nexus_truststore_certificate` resources of the
+  catalog (Nexus refuses a server whose certificate it cannot check)
 - `nexus_role`: a role is created with the keys of the rest api (camelCase, without `readOnly` and `source`), and an
   update sends the attributes the manifest leaves out as Nexus has them: a description left out was cleared
 

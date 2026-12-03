@@ -4365,7 +4365,8 @@ A name for the agreement, like community: there is one.
 Users of the directory can then log in once LdapRealm is active (see nexus::config::realms);
 with ldap_groups_as_roles, the members of an LDAP group get the nexus_role whose id is the group name.
 A connection over ldaps with use_trust_store needs the server's certificate authority in the
-Nexus truststore (see nexus_truststore_certificate).
+Nexus truststore (see nexus_truststore_certificate): such a server is applied after the
+nexus_truststore_certificate resources of the catalog.
 
 The bind password is sent with every change, and again when it differs from the one last sent:
 Nexus does not return it.
