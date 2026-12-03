@@ -86,11 +86,11 @@ describe 'nexus', type: :class do
 
           let(:pre_condition) do
             <<~PUPPET
-              nexus::resource::repository::docker::hosted { 'docker-gmd': docker_http_port => 18090 }
-              nexus_role { 'docker-gmd-read': privileges => ['nx-repository-view-docker-docker-gmd-read'], roles => [] }
-              nexus_role { 'docker-gmd-write': privileges => ['nx-repository-view-docker-docker-gmd-edit'], roles => [] }
-              nexus_user { 'gmd-ci': password => 'x', first_name => 'G', last_name => 'CI', email_address => 'ci@example.com', roles => ['docker-gmd-write'] }
-              class { 'nexus::config::anonymous': enabled => true, roles => ['docker-gmd-read'] }
+              nexus::resource::repository::docker::hosted { 'docker-team': docker_http_port => 8082 }
+              nexus_role { 'docker-team-read': privileges => ['nx-repository-view-docker-docker-team-read'], roles => [] }
+              nexus_role { 'docker-team-write': privileges => ['nx-repository-view-docker-docker-team-edit'], roles => [] }
+              nexus_user { 'team-ci': password => 'x', first_name => 'Team', last_name => 'CI', email_address => 'ci@example.com', roles => ['docker-team-write'] }
+              class { 'nexus::config::anonymous': enabled => true, roles => ['docker-team-read'] }
             PUPPET
           end
 
@@ -101,13 +101,13 @@ describe 'nexus', type: :class do
           # rspec-puppet's relationship matchers evaluate an autorequire without the catalog: ask the catalog itself
           it 'applies the roles after the repository whose privileges they name' do
             ral = catalogue.to_ral
-            ['docker-gmd-write', 'docker-gmd-read'].each do |role|
-              expect(ral.resource("Nexus_role[#{role}]").autorequire(ral).map { |edge| edge.source.ref }).to include('Nexus_repository[docker-gmd]')
+            ['docker-team-write', 'docker-team-read'].each do |role|
+              expect(ral.resource("Nexus_role[#{role}]").autorequire(ral).map { |edge| edge.source.ref }).to include('Nexus_repository[docker-team]')
             end
           end
 
-          it { is_expected.to contain_nexus_user('gmd-ci').that_requires('Nexus_role[docker-gmd-write]') }
-          it { is_expected.to contain_nexus_user('anonymous').that_requires('Nexus_role[docker-gmd-read]') }
+          it { is_expected.to contain_nexus_user('team-ci').that_requires('Nexus_role[docker-team-write]') }
+          it { is_expected.to contain_nexus_user('anonymous').that_requires('Nexus_role[docker-team-read]') }
           it { is_expected.to contain_nexus_user('anonymous').that_requires('Class[nexus::config::admin]') }
           it { is_expected.to contain_class('nexus::config::anonymous').that_requires('Class[nexus::config::base_url]') }
           it { is_expected.to contain_class('nexus::config::realms').that_requires('Class[nexus::config::anonymous]') }
