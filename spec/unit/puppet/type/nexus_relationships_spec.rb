@@ -66,19 +66,19 @@ describe 'nexus resource relationships' do
     end
 
     it 'is applied after the repository, whose privileges Nexus creates with it' do
-      hosted('docker-gmd', 'docker')
+      hosted('docker-team', 'docker')
       hosted('files', 'raw')
-      team = role(['nx-repository-view-docker-docker-gmd-edit', 'nx-repository-view-docker-docker-gmd-read', 'nx-metrics-all'])
-      expect(required_by(team)).to contain_exactly('Nexus_repository[docker-gmd]')
+      team = role(['nx-repository-view-docker-docker-team-edit', 'nx-repository-view-docker-docker-team-read', 'nx-metrics-all'])
+      expect(required_by(team)).to contain_exactly('Nexus_repository[docker-team]')
     end
 
     it 'reads the format and the repository of each repository of the catalog, dashes in either' do
-      hosted('docker-gmd', 'docker')
-      hosted('gmd', 'docker')
+      hosted('docker-team', 'docker')
+      hosted('team', 'docker')
       hosted('docker', 'docker')
       hosted('ubuntu-noble', 'apt')
-      team = role(['nx-repository-view-docker-docker-gmd-edit', 'nx-repository-admin-apt-ubuntu-noble-*'])
-      expect(required_by(team)).to contain_exactly('Nexus_repository[docker-gmd]', 'Nexus_repository[ubuntu-noble]')
+      team = role(['nx-repository-view-docker-docker-team-edit', 'nx-repository-admin-apt-ubuntu-noble-*'])
+      expect(required_by(team)).to contain_exactly('Nexus_repository[docker-team]', 'Nexus_repository[ubuntu-noble]')
     end
 
     it 'takes the format of the privileges, maven2 for a maven repository' do
@@ -105,11 +105,11 @@ describe 'nexus resource relationships' do
     end
 
     it 'applies the user of that role after it, so the repository, the role and the user in one run' do
-      hosted('docker-gmd', 'docker')
-      team = role(['nx-repository-view-docker-docker-gmd-edit'])
-      user = add(:nexus_user, 'gmd-ci', roles: ['team'])
+      hosted('docker-team', 'docker')
+      team = role(['nx-repository-view-docker-docker-team-edit'])
+      user = add(:nexus_user, 'team-ci', roles: ['team'])
       expect(required_by(user)).to contain_exactly('Nexus_role[team]')
-      expect(required_by(team)).to contain_exactly('Nexus_repository[docker-gmd]')
+      expect(required_by(team)).to contain_exactly('Nexus_repository[docker-team]')
     end
   end
 
