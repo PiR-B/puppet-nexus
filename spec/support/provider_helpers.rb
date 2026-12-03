@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'fileutils'
+require 'tmpdir'
 require 'puppet/util/network_device/config'
 require 'puppet/resource_api'
 
@@ -14,9 +16,15 @@ module ProviderHelpers
     base.let(:transport) { double('transport') } # rubocop:disable RSpec/VerifiedDoubles
     base.let(:context) { double('context', transport: transport, err: nil, debug: nil) } # rubocop:disable RSpec/VerifiedDoubles
 
+    # Puppet's state directory of each test, where the providers record the secrets they send
+    base.let(:state_directory) { Dir.mktmpdir }
+
     base.before(:each) do
       allow(Puppet::Util::NetworkDevice::Config).to receive(:devices).and_return('localhost_nexus_rest_api' => { 'url' => 'file:///nonexistent' })
       allow(Puppet::ResourceApi::Transport).to receive(:inject_device)
+      Puppet[:vardir] = state_directory
     end
+
+    base.after(:each) { FileUtils.rm_rf(state_directory) }
   end
 end

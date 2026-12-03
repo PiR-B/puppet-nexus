@@ -18,8 +18,8 @@ Puppet::ResourceApi.register_type(
     private address unless it is allowed in nexus::config::ssrf_protection. A webhook is applied
     after the nexus_repository it names.
 
-    The secret is sent with every change but never compared nor shown: Nexus returns it masked, and
-    keeps the one it has when the manifest gives none.
+    The secret is sent with every change, and again when it differs from the one last sent, never
+    shown: Nexus returns it masked, and keeps the one it has when the manifest gives none.
 
     @example Know when an image is pushed to a docker repository
       nexus_repository_webhook { 'docker-hosted images':
@@ -55,7 +55,7 @@ Puppet::ResourceApi.register_type(
     },
     secret: {
       type: 'Optional[Variant[String[1], Sensitive[String[1]]]]',
-      desc: 'The key of the HMAC signature of the body. Never compared nor shown.'
+      desc: 'The key of the HMAC signature of the body. Sent again when it differs from the one last sent, never shown.'
     },
     enabled: {
       type: 'Boolean',

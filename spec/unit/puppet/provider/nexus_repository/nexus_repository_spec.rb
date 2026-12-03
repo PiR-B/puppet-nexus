@@ -59,8 +59,19 @@ RSpec.describe Puppet::Provider::NexusRepository::NexusRepository do
     expect(insync('cleanup' => { 'policyNames' => ['c-policy', 'a-policy'] })).to be(false)
   end
 
-  it 'never compares the secrets, which Nexus does not return' do
-    expect(provider.insync?(context, 'npm', :secrets, is, { secrets: { 'x' => 'y' } })).to be(true)
+  it 'compares the secrets, which Nexus does not return, with the ones last sent: a rotated remote password alone is sent' do
+    secrets = Puppet::Pops::Types::PSensitiveType::Sensitive.new({ 'httpClient' => { 'authentication' => { 'password' => 'secret' } } })
+    rotated = Puppet::Pops::Types::PSensitiveType::Sensitive.new({ 'httpClient' => { 'authentication' => { 'password' => 'rotated' } } })
+    expect(provider.insync?(context, 'npm', :secrets, is, { secrets: secrets })).to eq([false, PuppetX::Nexus::SentSecrets::UNRECORDED])
+    allow(transport).to receive(:put_request).and_return(response({}))
+    allow(transport).to receive(:post_request).and_return(response({}))
+    provider.update(context, 'npm', { format: 'npm', type: 'proxy', attributes: { 'online' => true }, secrets: secrets })
+    expect(provider.insync?(context, 'npm', :secrets, is, { secrets: secrets })).to be(true)
+    expect(provider.insync?(context, 'npm', :secrets, is, { secrets: rotated })).to eq([false, PuppetX::Nexus::SentSecrets::CHANGED])
+    expect(transport).to receive(:put_request).with(context, 'repositories/npm/proxy/npm', hash_including('httpClient' => { 'authentication' => { 'password' => 'rotated' } }))
+                                              .and_return(response({}))
+    provider.update(context, 'npm', { format: 'npm', type: 'proxy', attributes: { 'online' => true }, secrets: rotated })
+    expect(provider.insync?(context, 'npm', :secrets, is, { secrets: rotated })).to be(true)
   end
 
   it 'sends the secrets merged into the attributes' do
@@ -90,8 +101,13 @@ RSpec.describe Puppet::Provider::NexusRepository::NexusRepository do
       provider.get(context, [name]).first
     end
 
+    # The secrets as last sent are the ones of the manifest: only the key Nexus holds is compared here
+    before(:each) { allow(PuppetX::Nexus::SentSecrets).to receive(:insync?).and_return(true) }
+
     def signing_insync(is_secrets, should_secrets, format: 'alpine')
-      provider.insync?(context, 'apk', :secrets, { ensure: 'present', format: format, secrets: is_secrets }, { ensure: 'present', format: format, secrets: should_secrets })
+      result = provider.insync?(context, 'apk', :secrets, { ensure: 'present', format: format, secrets: is_secrets }, { ensure: 'present', format: format, secrets: should_secrets })
+      expect(result).to eq([false, 'the signing key differs from the one Nexus holds']) if result.is_a?(Array)
+      result.is_a?(Array) ? result.first : result
     end
 
     it 'keeps the private key Nexus returns out of the attributes, as a secret' do
@@ -173,7 +189,7 @@ RSpec.describe Puppet::Provider::NexusRepository::NexusRepository do
       expect(signing_insync({ 'alpineSigning' => { 'keypair' => 'rsa-key' } }, sensitive('alpineSigning' => { 'keypair' => 'rsa-key' }))).to be(true)
     end
 
-    it 'still never compares the secrets of the other formats' do
+    it 'compares no key for the other formats' do
       expect(provider.insync?(context, 'files', :secrets, { ensure: 'present', format: 'raw' }, { secrets: sensitive('x' => 'y') })).to be(true)
     end
 

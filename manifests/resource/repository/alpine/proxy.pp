@@ -11,8 +11,8 @@
 #   it as a secret, never shown, so a new key is sent at the next run.
 #   Nexus does not check the key when it is saved: a bad key fails only when Nexus signs an index.
 # @param alpine_signing_passphrase
-#   The passphrase of the private key, if it has one, as Sensitive. Nexus does not return it: never
-#   compared, a new one is sent with the next change of another setting (or of the key).
+#   The passphrase of the private key, if it has one, as Sensitive. Nexus does not return it: it is
+#   sent again when it differs from the one last sent, never shown.
 # @param ensure
 #   Define if the resource should be created/present or deleted/absent.
 # @param http_client_blocked
@@ -21,8 +21,8 @@
 #   Auto-block outbound connections on the repository if remote peer is detected as unreachable/unresponsive.
 # @param authentication
 #   Credentials for the remote repository, if it requires them.
-#   The password may be Sensitive: Nexus does not return it, so it is never compared nor shown, and a
-#   new one is sent with the next change of another setting. Give the whole hash as Sensitive to keep
+#   The password may be Sensitive: Nexus does not return it, so it is never shown, and it is sent
+#   again when it differs from the one last sent (see the README, Passwords). Give the whole hash as Sensitive to keep
 #   the password out of the catalog stored by PuppetDB too.
 # @param negative_cache_enabled
 #   Cache responses for content not present in the proxied repository.
@@ -70,7 +70,7 @@ define nexus::resource::repository::alpine::proxy (
   Array[String[1]] $cleanup_policy_names = [],
   Optional[String[1]] $routing_rule = undef,
 ) {
-  # Nexus does not return the password of the remote: it is sent as a secret, never compared nor shown
+  # Nexus does not return the password of the remote: it is sent as a secret, never shown
   if $authentication {
     $remote_authentication = unwrap($authentication) + { 'password' => undef }
     $remote_secrets = { 'httpClient' => { 'authentication' => { 'password' => unwrap(unwrap($authentication)['password']) } } }

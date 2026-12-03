@@ -9,8 +9,8 @@
 # @param http_client_blocked
 #   Block outbound connections on the repository.
 # @param authentication
-#   The password may be Sensitive: Nexus does not return it, so it is never compared nor shown, and a
-#   new one is sent with the next change of another setting. Give the whole hash as Sensitive to keep
+#   The password may be Sensitive: Nexus does not return it, so it is never shown, and it is sent
+#   again when it differs from the one last sent (see the README, Passwords). Give the whole hash as Sensitive to keep
 #   the password out of the catalog stored by PuppetDB too.
 # @param negative_cache_enabled
 #   Cache responses for content not present in the proxied repository.
@@ -97,7 +97,7 @@ define nexus::resource::repository::docker::proxy (
   # Not sent when undef, so Nexus keeps its own value
   $path_enabled = $docker_path_enabled ? { undef => {}, default => { 'pathEnabled' => $docker_path_enabled } }
 
-  # Nexus does not return the password of the remote: it is sent as a secret, never compared nor shown
+  # Nexus does not return the password of the remote: it is sent as a secret, never shown
   if $authentication {
     $remote_authentication = unwrap($authentication) + { 'password' => undef }
     $secrets = Sensitive({ 'httpClient' => { 'authentication' => { 'password' => unwrap(unwrap($authentication)['password']) } } })

@@ -5,8 +5,8 @@
 # nexus::config: include it, and set its parameters in Hiera to manage them; once included, a
 # setting changed in the web interface is set back.
 #
-# A password of the proxy is sent with every change but never compared nor shown: Nexus returns it
-# masked. A new one is sent with the next change of another setting.
+# A password of the proxy is never shown. Nexus returns it masked: it is sent again when it differs
+# from the one last sent.
 #
 # @param http_proxy
 #   The proxy for http remotes: host and port, and a username and a password if it asks for them.

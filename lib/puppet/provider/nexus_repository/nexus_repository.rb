@@ -2,6 +2,7 @@
 
 require 'puppet/resource_api/simple_provider'
 require_relative '../../../puppet_x/nexus/device'
+require_relative '../../../puppet_x/nexus/sent_secrets'
 
 # Implementation for the nexus_repository type using the Resource API.
 class Puppet::Provider::NexusRepository::NexusRepository < Puppet::ResourceApi::SimpleProvider
@@ -59,11 +60,16 @@ class Puppet::Provider::NexusRepository::NexusRepository < Puppet::ResourceApi::
 
   # Compare only what the manifest sets: a field the rest api does not return (unknown to this
   # Nexus version, or never returned) is skipped.
-  # The secrets are not compared, Nexus does not return them (like the password of the remote), but
-  # for the signing key of an alpine, an apt or a terraform repository (see signing_insync?).
+  # Nexus does not return the secrets (like the password of the remote): they are compared with the
+  # ones last sent (see PuppetX::Nexus::SentSecrets), and the signing key of an alpine, an apt or a
+  # terraform repository also with the one Nexus holds (see signing_insync?).
   # Every other property gets the default comparison (nil).
-  def insync?(context, _name, property_name, is_hash, should_hash)
-    return signing_insync?(is_hash, should_hash) if property_name == :secrets
+  def insync?(context, name, property_name, is_hash, should_hash)
+    if property_name == :secrets
+      return [false, 'the signing key differs from the one Nexus holds'] unless signing_insync?(is_hash, should_hash)
+
+      return PuppetX::Nexus::SentSecrets.insync?('nexus_repository', name, should_hash[:secrets])
+    end
     return nil unless property_name == :attributes
 
     context.debug('Checking whether attributes are out of sync')
@@ -128,6 +134,8 @@ class Puppet::Provider::NexusRepository::NexusRepository < Puppet::ResourceApi::
     res = context.transport.post_request(context, "repositories/#{should[:format]}/#{should[:type]}", attributes)
 
     raise Puppet::ResourceError, res.body unless res.success?
+
+    PuppetX::Nexus::SentSecrets.sent('nexus_repository', name, should[:secrets])
   end
 
   # Update repository settings on existing repository
@@ -147,6 +155,8 @@ class Puppet::Provider::NexusRepository::NexusRepository < Puppet::ResourceApi::
     end
 
     raise Puppet::ResourceError, res.body unless res.success?
+
+    PuppetX::Nexus::SentSecrets.sent('nexus_repository', name, should[:secrets])
   end
 
   # Delete repository which is set to absent
@@ -154,6 +164,8 @@ class Puppet::Provider::NexusRepository::NexusRepository < Puppet::ResourceApi::
     res = context.transport.delete_request(context, "repositories/#{name}")
 
     raise Puppet::ResourceError, res.body unless res.success?
+
+    PuppetX::Nexus::SentSecrets.forget('nexus_repository', name)
   end
 
   private

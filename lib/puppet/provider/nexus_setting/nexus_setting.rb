@@ -2,6 +2,7 @@
 
 require 'puppet/resource_api/simple_provider'
 require_relative '../../../puppet_x/nexus/device'
+require_relative '../../../puppet_x/nexus/sent_secrets'
 
 # Implementation for the nexus_setting type using the Resource API.
 class Puppet::Provider::NexusSetting::NexusSetting < Puppet::ResourceApi::SimpleProvider
@@ -24,12 +25,12 @@ class Puppet::Provider::NexusSetting::NexusSetting < Puppet::ResourceApi::Simple
     end
   end
 
-  # The secrets are never returned by Nexus: they are always in sync. In the attributes, an empty
-  # string equals null (older Nexus versions return an unset text as '', newer ones as null), and
-  # the unordered lists are compared in any order. Every other property gets the default
-  # comparison (nil).
-  def insync?(_context, _name, property_name, is_hash, should_hash)
-    return true if property_name == :secrets
+  # Nexus never returns the secrets: they are compared with the ones last sent (see
+  # PuppetX::Nexus::SentSecrets). In the attributes, an empty string equals null (older Nexus versions
+  # return an unset text as '', newer ones as null), and the unordered lists are compared in any
+  # order. Every other property gets the default comparison (nil).
+  def insync?(_context, name, property_name, is_hash, should_hash)
+    return PuppetX::Nexus::SentSecrets.insync?('nexus_setting', name, should_hash[:secrets]) if property_name == :secrets
     return nil unless property_name == :attributes && should_hash[:attributes].is_a?(Hash)
 
     unordered = should_hash[:unordered] || []
@@ -47,6 +48,8 @@ class Puppet::Provider::NexusSetting::NexusSetting < Puppet::ResourceApi::Simple
     res = context.transport.put_request(context, name, secrets.nil? ? should[:attributes] : deep_merge(should[:attributes], secrets))
 
     raise Puppet::ResourceError, res.body unless res.success?
+
+    PuppetX::Nexus::SentSecrets.sent('nexus_setting', name, should[:secrets])
   end
 
   # Deletion - not supported

@@ -3,6 +3,7 @@
 require 'erb'
 require 'puppet/resource_api/simple_provider'
 require_relative '../../../puppet_x/nexus/device'
+require_relative '../../../puppet_x/nexus/sent_secrets'
 
 # Implementation for the nexus_repository_webhook type using the Resource API.
 #
@@ -43,9 +44,10 @@ class Puppet::Provider::NexusRepositoryWebhook::NexusRepositoryWebhook < Puppet:
     end
   end
 
-  # Nexus does not return the secret: never compared. Every other property gets the default comparison (nil).
-  def insync?(_context, _name, property_name, _is_hash, _should_hash)
-    return true if property_name == :secret
+  # Nexus returns the secret masked: it is compared with the one last sent (see
+  # PuppetX::Nexus::SentSecrets). Every other property gets the default comparison (nil).
+  def insync?(_context, name, property_name, _is_hash, should_hash)
+    return PuppetX::Nexus::SentSecrets.insync?('nexus_repository_webhook', name, should_hash[:secret]) if property_name == :secret
 
     nil
   end
@@ -54,6 +56,8 @@ class Puppet::Provider::NexusRepositoryWebhook::NexusRepositoryWebhook < Puppet:
     res = context.transport.post_request(context, ENDPOINT, body(name, should, nil))
 
     raise Puppet::ResourceError, res.body unless res.success?
+
+    PuppetX::Nexus::SentSecrets.sent('nexus_repository_webhook', name, should[:secret])
   end
 
   # The rest api replaces the whole capability: the secret Nexus holds is kept when none is given
@@ -62,12 +66,16 @@ class Puppet::Provider::NexusRepositoryWebhook::NexusRepositoryWebhook < Puppet:
     res = context.transport.put_request(context, "#{ENDPOINT}/#{ERB::Util.url_encode(webhook['id'])}", body(name, should, webhook))
 
     raise Puppet::ResourceError, res.body unless res.success?
+
+    PuppetX::Nexus::SentSecrets.sent('nexus_repository_webhook', name, should[:secret])
   end
 
   def delete(context, name)
     res = context.transport.delete_request(context, "#{ENDPOINT}/#{ERB::Util.url_encode(current(context, name)['id'])}")
 
     raise Puppet::ResourceError, res.body unless res.success?
+
+    PuppetX::Nexus::SentSecrets.forget('nexus_repository_webhook', name)
   end
 
   private

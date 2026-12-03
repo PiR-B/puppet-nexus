@@ -10,8 +10,8 @@
 #   next run. Nexus checks the key when it is saved: a malformed one is refused (400, Invalid GPG key
 #   format), which fails the resource.
 # @param terraform_signing_passphrase
-#   The passphrase of the private key, if it has one, as Sensitive. Nexus does not return it: never
-#   compared, a new one is sent with the next change of another setting (or of the key).
+#   The passphrase of the private key, if it has one, as Sensitive. Nexus does not return it: it is
+#   sent again when it differs from the one last sent, never shown.
 # @param ensure
 #   Define if the resource should be created/present or deleted/absent.
 # @param online

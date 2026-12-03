@@ -59,8 +59,15 @@ RSpec.describe Puppet::Provider::NexusSetting::NexusSetting do
     provider.update(context, 'security/anonymous', { attributes: { 'enabled' => false } })
   end
 
-  it 'never compares the secrets, which Nexus does not return' do
+  it 'compares the secrets, which Nexus does not return, with the ones last sent' do
     expect(provider.insync?(context, 'email', :secrets, {}, {})).to be(true)
     expect(provider.insync?(context, 'email', :attributes, {}, {})).to be_nil
+    secrets = Puppet::Pops::Types::PSensitiveType::Sensitive.new({ 'password' => 'secret' })
+    expect(provider.insync?(context, 'email', :secrets, {}, { secrets: secrets })).to eq([false, PuppetX::Nexus::SentSecrets::UNRECORDED])
+    allow(transport).to receive(:put_request).and_return(response({}))
+    provider.update(context, 'email', { attributes: { 'enabled' => true }, secrets: secrets })
+    expect(provider.insync?(context, 'email', :secrets, {}, { secrets: secrets })).to be(true)
+    rotated = Puppet::Pops::Types::PSensitiveType::Sensitive.new({ 'password' => 'rotated' })
+    expect(provider.insync?(context, 'email', :secrets, {}, { secrets: rotated })).to eq([false, PuppetX::Nexus::SentSecrets::CHANGED])
   end
 end

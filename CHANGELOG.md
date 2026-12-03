@@ -11,8 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   virtual resources of these types are realized
 - The users other than the managed admin are applied after their roles: a role of the catalog in
   `nexus::config::admin::roles` makes a dependency cycle (the admin's roles must be built-in ones, like `nx-admin`)
-- The passwords Nexus does not return (the remote of a proxy repository, the smtp password) are sent with every
-  change but never compared: a new one is sent with the next change of another setting
+- The secrets Nexus does not return (the password of a remote, the smtp and LDAP bind passwords, the `secrets` of a
+  setting, a blobstore, a capability or a repository, the secret of a webhook) are compared with the ones the module
+  sent last, recorded as a keyed digest in `<vardir>/nexus/sent_secrets.json`: a rotated secret is sent at the next
+  run. The first run after the upgrade sends every such secret once, as there is no record yet
 - `nexus_user` no longer defaults `status` to `active` nor `roles` to `nx-anonymous` on an existing user: a
   manifest that leaves them out no longer enforces them, so a user disabled by hand stays disabled, and roles
   changed by hand stay as they are. Upgrading: set `status => 'active'` and `roles` on the users whose status and
@@ -44,7 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `nexus::config::http`: the outbound http client (forward proxy, hosts reached without it, timeout, retries)
 - `nexus::config::ssrf_protection`: the private addresses Nexus may connect to
 - `nexus::config::secrets` and the `nexus_secrets_key` type: a key of its own to encrypt the stored secrets
-- `nexus_setting` takes `secrets` (sent, never compared nor shown) and `unordered` (lists compared in any order)
+- `nexus_setting` takes `secrets` (sent, never shown) and `unordered` (lists compared in any order)
 - `nexus_repository_webhook` type: the webhooks of a repository (like a docker image pushed)
 - `nexus::config::vmoptions`: the heap and the direct memory of the Java virtual machine
 - `nexus_repository`, `nexus_blobstore` and `nexus_capability` take `secrets` too
@@ -64,7 +66,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `nexus::resource::repository::terraform::hosted` (with the PGP key Nexus signs with and its passphrase, both
   `Sensitive` only), `terraform::proxy` and `terraform::group` (`terraform_require_authentication`; Nexus 3.98 keeps it
   false on a proxy, so the proxy does not take it)
-- `authentication_bearer_token` (`Sensitive`, sent but never compared nor shown) and `authentication_preemptive` in
+- `authentication_bearer_token` (`Sensitive`, sent but never shown) and `authentication_preemptive` in
   `terraform::proxy` (the other proxy defined types take neither: Nexus 3.98 takes preemptive for a few formats only)
 
 ### Changed
@@ -94,18 +96,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `nexus_repository` keeps the signing key Nexus returns for an alpine, an apt or a terraform repository (the private
   key) out of the attributes, so out of the logs and the reports, and compares it as a secret: a new key in the
   manifest is sent at the next run, a signing block without a key removes it, and secrets without a signing block
-  leave it unmanaged; its passphrase, which Nexus does not return, is not compared (see Breaking changes)
+  leave it unmanaged; its passphrase, which Nexus does not return, is compared with the one last sent (see Breaking
+  changes)
 - On a new node, the first run no longer fails before the device configuration is written: the providers
   reach the rest api at their first read or change (a `--noop` run, which writes no file, still cannot reach it)
 - `docker::proxy` (like the new go, composer and raw proxies) takes the password of the remote as `Sensitive`, and
-  sends it without comparing nor showing it
+  sends it without showing it
 - `nexus_repository` compares the cleanup policies of a repository in any order
 - `nexus_user` never shows the password in the logs and reports, also when it is not given as `Sensitive`
 - `nexus::config::device` writes the credentials file of the rest api itself, `Sensitive`: the admin password
   given as `Sensitive` is no longer in clear in the catalog
 - A change Nexus refuses fails the resource (it was logged, and the run reported a successful change)
 - `puppet resource` lists every resource of a type (but `nexus_setting`, whose resources are endpoints)
-- `nexus::config::email` sends the password without comparing nor showing it, and sends an empty username as null
+- `nexus::config::email` sends the password without showing it, and sends an empty username as null
 - A `nexus_cleanup_policy` being removed is removed after the repositories of the catalog (but a present one that
   still names it)
 - `nexus_task` needs `type` only for a present task: a task is removed by its name alone

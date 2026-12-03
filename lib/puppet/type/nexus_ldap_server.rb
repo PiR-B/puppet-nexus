@@ -13,7 +13,8 @@ Puppet::ResourceApi.register_type(
     A connection over ldaps with use_trust_store needs the server's certificate authority in the
     Nexus truststore (see nexus_truststore_certificate).
 
-    The bind password is sent with every change but never compared: Nexus does not return it.
+    The bind password is sent with every change, and again when it differs from the one last sent:
+    Nexus does not return it.
 
     @example Users and their groups (memberOf), bound with a service account over ldaps
       nexus_ldap_server { 'directory':
@@ -81,7 +82,7 @@ Puppet::ResourceApi.register_type(
     },
     auth_password: {
       type: 'Optional[Variant[String[1], Sensitive[String[1]]]]',
-      desc: 'The bind password, required by Nexus for every scheme but NONE. Nexus does not return it: it is never compared, and a new one is sent with the next other change.',
+      desc: 'The bind password, required by Nexus for every scheme but NONE. Nexus does not return it: it is sent again when it differs from the one last sent.',
       sensitive: true
     },
     connection_timeout_seconds: {

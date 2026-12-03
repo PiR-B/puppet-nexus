@@ -570,8 +570,8 @@ Default value: `''`
 
 Data type: `Optional[Variant[String[1], Sensitive[String[1]]]]`
 
-The password to connect to the smtp server. Nexus does not return it: it is never compared nor
-shown, and a new one is sent with the next change of another setting. Give it as Sensitive to keep
+The password to connect to the smtp server. Nexus does not return it: it is never shown, and it
+is sent again when it differs from the one last sent. Give it as Sensitive to keep
 it out of the catalog PuppetDB stores.
 
 Default value: `undef`
@@ -668,8 +668,8 @@ https, the hosts reached without it, the timeout and the retries. This class is 
 nexus::config: include it, and set its parameters in Hiera to manage them; once included, a
 setting changed in the web interface is set back.
 
-A password of the proxy is sent with every change but never compared nor shown: Nexus returns it
-masked. A new one is sent with the next change of another setting.
+A password of the proxy is never shown. Nexus returns it masked: it is sent again when it differs
+from the one last sent.
 
 #### Examples
 
@@ -1173,8 +1173,8 @@ Nexus does not check the key when it is saved: a bad key fails only when Nexus s
 
 Data type: `Optional[Sensitive[String[1]]]`
 
-The passphrase of the private key, if it has one, as Sensitive. Nexus does not return it: never
-compared, a new one is sent with the next change of another setting (or of the key).
+The passphrase of the private key, if it has one, as Sensitive. Nexus does not return it: it is
+sent again when it differs from the one last sent, never shown.
 
 Default value: `undef`
 
@@ -1257,8 +1257,8 @@ Default value: `undef`
 
 Data type: `Optional[Sensitive[String[1]]]`
 
-The passphrase of the private key, if it has one, as Sensitive. Nexus does not return it: never
-compared, a new one is sent with the next change of another setting (or of the key).
+The passphrase of the private key, if it has one, as Sensitive. Nexus does not return it: it is
+sent again when it differs from the one last sent, never shown.
 
 Default value: `undef`
 
@@ -1376,8 +1376,8 @@ Nexus does not check the key when it is saved: a bad key fails only when Nexus s
 
 Data type: `Optional[Sensitive[String[1]]]`
 
-The passphrase of the private key, if it has one, as Sensitive. Nexus does not return it: never
-compared, a new one is sent with the next change of another setting (or of the key).
+The passphrase of the private key, if it has one, as Sensitive. Nexus does not return it: it is
+sent again when it differs from the one last sent, never shown.
 
 Default value: `undef`
 
@@ -1410,8 +1410,8 @@ Default value: `true`
 Data type: `Optional[Variant[Nexus::Authentication, Sensitive[Nexus::Authentication]]]`
 
 Credentials for the remote repository, if it requires them.
-The password may be Sensitive: Nexus does not return it, so it is never compared nor shown, and a
-new one is sent with the next change of another setting. Give the whole hash as Sensitive to keep
+The password may be Sensitive: Nexus does not return it, so it is never shown, and it is sent
+again when it differs from the one last sent (see the README, Passwords). Give the whole hash as Sensitive to keep
 the password out of the catalog stored by PuppetDB too.
 
 Default value: `undef`
@@ -1722,8 +1722,8 @@ Default value: `true`
 Data type: `Optional[Variant[Nexus::Authentication, Sensitive[Nexus::Authentication]]]`
 
 Credentials for the remote repository, if it requires them.
-The password may be Sensitive: Nexus does not return it, so it is never compared nor shown, and a
-new one is sent with the next change of another setting. Give the whole hash as Sensitive to keep
+The password may be Sensitive: Nexus does not return it, so it is never shown, and it is sent
+again when it differs from the one last sent (see the README, Passwords). Give the whole hash as Sensitive to keep
 the password out of the catalog stored by PuppetDB too.
 
 Default value: `undef`
@@ -2154,8 +2154,8 @@ Default value: `false`
 
 Data type: `Optional[Variant[Nexus::Authentication, Sensitive[Nexus::Authentication]]]`
 
-The password may be Sensitive: Nexus does not return it, so it is never compared nor shown, and a
-new one is sent with the next change of another setting. Give the whole hash as Sensitive to keep
+The password may be Sensitive: Nexus does not return it, so it is never shown, and it is sent
+again when it differs from the one last sent (see the README, Passwords). Give the whole hash as Sensitive to keep
 the password out of the catalog stored by PuppetDB too.
 
 Default value: `undef`
@@ -2393,8 +2393,8 @@ Default value: `true`
 Data type: `Optional[Variant[Nexus::Authentication, Sensitive[Nexus::Authentication]]]`
 
 Credentials for the remote repository, if it requires them.
-The password may be Sensitive: Nexus does not return it, so it is never compared nor shown, and a
-new one is sent with the next change of another setting. Give the whole hash as Sensitive to keep
+The password may be Sensitive: Nexus does not return it, so it is never shown, and it is sent
+again when it differs from the one last sent (see the README, Passwords). Give the whole hash as Sensitive to keep
 the password out of the catalog stored by PuppetDB too.
 
 Default value: `undef`
@@ -3173,8 +3173,8 @@ Default value: `true`
 Data type: `Optional[Variant[Nexus::Authentication, Sensitive[Nexus::Authentication]]]`
 
 Credentials for the remote, if it requires them.
-The password may be Sensitive: Nexus does not return it, so it is never compared nor shown, and a
-new one is sent with the next change of another setting. Give the whole hash as Sensitive to keep
+The password may be Sensitive: Nexus does not return it, so it is never shown, and it is sent
+again when it differs from the one last sent (see the README, Passwords). Give the whole hash as Sensitive to keep
 the password out of the catalog stored by PuppetDB too.
 
 Default value: `undef`
@@ -3526,8 +3526,8 @@ format), which fails the resource.
 
 Data type: `Optional[Sensitive[String[1]]]`
 
-The passphrase of the private key, if it has one, as Sensitive. Nexus does not return it: never
-compared, a new one is sent with the next change of another setting (or of the key).
+The passphrase of the private key, if it has one, as Sensitive. Nexus does not return it: it is
+sent again when it differs from the one last sent, never shown.
 
 Default value: `undef`
 
@@ -3665,8 +3665,8 @@ Default value: `true`
 Data type: `Optional[Variant[Nexus::Authentication, Sensitive[Nexus::Authentication]]]`
 
 Credentials for the remote registry, if it requires them (a username and a password, or ntlm).
-The password may be Sensitive: Nexus does not return it, so it is never compared nor shown, and a
-new one is sent with the next change of another setting. Give the whole hash as Sensitive to keep
+The password may be Sensitive: Nexus does not return it, so it is never shown, and it is sent
+again when it differs from the one last sent (see the README, Passwords). Give the whole hash as Sensitive to keep
 the password out of the catalog stored by PuppetDB too.
 
 Default value: `undef`
@@ -3676,8 +3676,8 @@ Default value: `undef`
 Data type: `Optional[Sensitive[String[1]]]`
 
 A bearer token for the remote registry, instead of authentication, as Sensitive (a plain string is
-refused). Nexus does not return it: never compared nor shown, a new one is sent with the next
-change of another setting.
+refused). Nexus does not return it: it is sent again when it differs from the one last sent,
+never shown.
 
 Default value: `undef`
 
@@ -4047,7 +4047,7 @@ Default value: `present`
 
 Data type: `Optional[Sensitive[Hash[String[1], Data]]]`
 
-Settings Nexus does not return, like the secret access key of an S3 bucket: merged into the attributes (nested hashes too) on every change, never compared nor shown.
+Settings Nexus does not return, like the secret access key of an S3 bucket: merged into the attributes on every change, sent again when they differ from the ones last sent.
 
 ##### `type`
 
@@ -4078,9 +4078,9 @@ the types and their properties. The webhooks of a repository, of which there may
 managed by nexus_repository_webhook and are left out here.
 
 The properties are the whole set: one left out of the manifest is removed. A password property
-(like the secret of the global webhook, webhook.global) goes in secrets: Nexus returns it masked, so it is never compared
-nor shown, and a new one is sent with the next change of another setting; one Nexus holds but
-neither the properties nor the secrets give is kept. Nexus adds the
+(like the secret of the global webhook, webhook.global) goes in secrets: Nexus returns it masked, so it is never shown, and
+it is sent again when it differs from the one last sent; one Nexus holds but neither the
+properties nor the secrets give is kept. Nexus adds the
 capabilities it needs itself (node identity, scheduler...): leave those alone.
 
 #### Examples
@@ -4131,7 +4131,7 @@ Default value: `{}`
 
 Data type: `Optional[Sensitive[Hash[String[1], Scalar]]]`
 
-The password properties, which Nexus returns masked: sent with the properties on every change, never compared nor shown.
+The password properties, which Nexus returns masked: sent with the properties on every change and again when they differ from the ones last sent, never shown.
 
 #### Parameters
 
@@ -4365,7 +4365,8 @@ with ldap_groups_as_roles, the members of an LDAP group get the nexus_role whose
 A connection over ldaps with use_trust_store needs the server's certificate authority in the
 Nexus truststore (see nexus_truststore_certificate).
 
-The bind password is sent with every change but never compared: Nexus does not return it.
+The bind password is sent with every change, and again when it differs from the one last sent:
+Nexus does not return it.
 
 #### Examples
 
@@ -4397,7 +4398,7 @@ The following properties are available in the `nexus_ldap_server` type.
 
 Data type: `Optional[Variant[String[1], Sensitive[String[1]]]]`
 
-The bind password, required by Nexus for every scheme but NONE. Nexus does not return it: it is never compared, and a new one is sent with the next other change.
+The bind password, required by Nexus for every scheme but NONE. Nexus does not return it: it is sent again when it differs from the one last sent.
 
 ##### `auth_realm`
 
@@ -4757,10 +4758,10 @@ member that does not exist: a repository is applied after the nexus_blobstore, t
 nexus_routing_rule, the nexus_cleanup_policy and the member nexus_repository resources it names.
 
 The secrets are merged into the attributes (nested hashes too) on every change, and never shown.
-Nexus does not return them, so they are not compared, but for the signing block of an alpine, an
-apt or a terraform repository (`alpineSigning`, `aptSigning` or `terraformSigning`): Nexus returns
-its private key, which is compared (secrets without a keypair remove the one Nexus holds), never
-its passphrase. Give that block in secrets: in the attributes, it is not compared.
+Nexus does not return them: they are sent again when they differ from the ones last sent. The
+signing block of an alpine, an apt or a terraform repository (`alpineSigning`, `aptSigning` or
+`terraformSigning`) is also compared with the private key Nexus returns (secrets without a keypair
+remove the one Nexus holds). Give that block in secrets: in the attributes, it is not compared.
 
 #### Properties
 
@@ -4790,7 +4791,7 @@ The format of the resource you want to manage
 
 Data type: `Optional[Sensitive[Hash[String[1], Data]]]`
 
-Settings Nexus does not return, like the password of the remote: merged into the attributes on every change, never shown, never compared but a signing keypair (see above).
+Settings Nexus does not return, like the password of the remote: merged into the attributes on every change, sent again when they differ from the ones last sent, never shown.
 
 ##### `type`
 
@@ -4824,8 +4825,8 @@ without notes, made in the web interface, is left alone. Newer Nexus versions re
 private address unless it is allowed in nexus::config::ssrf_protection. A webhook is applied
 after the nexus_repository it names.
 
-The secret is sent with every change but never compared nor shown: Nexus returns it masked, and
-keeps the one it has when the manifest gives none.
+The secret is sent with every change, and again when it differs from the one last sent, never
+shown: Nexus returns it masked, and keeps the one it has when the manifest gives none.
 
 #### Examples
 
@@ -4876,7 +4877,7 @@ The name of the repository whose events are sent.
 
 Data type: `Optional[Variant[String[1], Sensitive[String[1]]]]`
 
-The key of the HMAC signature of the body. Never compared nor shown.
+The key of the HMAC signature of the body. Sent again when it differs from the one last sent, never shown.
 
 ##### `url`
 
@@ -5153,7 +5154,7 @@ Default value: `present`
 
 Data type: `Optional[Sensitive[Hash[String[1], Data]]]`
 
-Settings Nexus does not return, like a password: merged into the attributes (nested hashes too) on every change, never compared nor shown.
+Settings Nexus does not return, like a password: merged into the attributes (nested hashes too) on every change, sent again when they differ from the ones last sent, never shown.
 
 #### Parameters
 

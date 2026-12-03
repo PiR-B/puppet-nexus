@@ -10,8 +10,8 @@
 #   holds is removed when none is given.
 #   Nexus does not check the key when it is saved: a bad key fails only when Nexus signs an index.
 # @param alpine_signing_passphrase
-#   The passphrase of the private key, if it has one, as Sensitive. Nexus does not return it: never
-#   compared, a new one is sent with the next change of another setting (or of the key).
+#   The passphrase of the private key, if it has one, as Sensitive. Nexus does not return it: it is
+#   sent again when it differs from the one last sent, never shown.
 # @param ensure
 #   Define if the resource should be created/present or deleted/absent.
 # @param online
