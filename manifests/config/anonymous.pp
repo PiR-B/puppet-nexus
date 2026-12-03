@@ -20,7 +20,7 @@
 #   catalog declares a nexus_user for `user_id` already (a duplicate declaration): give that one the
 #   roles. The user is not contained in Class['nexus'], so its roles may be applied after that class.
 #
-# @example
+# @example With the defaults
 #   include nexus::config::anonymous
 #
 # @example Anonymous reads the Docker Hub proxy only

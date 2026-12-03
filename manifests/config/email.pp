@@ -28,7 +28,7 @@
 # @param nexus_trust_store_enabled
 #   Use certificates stored in the Nexus truststore to connect to external systems.
 #
-# @example
+# @example With the defaults
 #   include nexus::config::email
 #
 class nexus::config::email (

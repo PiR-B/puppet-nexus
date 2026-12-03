@@ -3,7 +3,7 @@
 # @param version
 #   The composer repository format plugin version.
 #
-# @example
+# @example The composer plugin of an older Nexus
 #   class { 'nexus':
 #      version => '3.34.3-02',
 #   }

@@ -1,6 +1,6 @@
 # @summary Removes the default repositories for maven and nuget
 #
-# @example
+# @example Remove the default repositories
 #   include nexus::config::default_repositories
 #
 class nexus::config::default_repositories {

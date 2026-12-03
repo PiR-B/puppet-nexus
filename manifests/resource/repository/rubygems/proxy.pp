@@ -33,7 +33,7 @@
 #   The name of a routing rule (see nexus_routing_rule) that limits which requests go to the remote.
 #   Nexus refuses a rule that does not exist: the nexus_routing_rule named here is applied first.
 #
-# @example
+# @example A proxy of RubyGems
 #   nexus::resource::repository::rubygems::proxy { 'rubygems.org':
 #      proxy_remote_url => 'https://rubygems.org/',
 #   }

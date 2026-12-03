@@ -5,7 +5,7 @@ require 'puppet/resource_api'
 Puppet::ResourceApi.register_type(
   name: 'nexus_setting',
   docs: <<~EOS,
-        Raw provider to set settings over the nexus repository manager rest api.
+        @summary Raw provider to set settings over the nexus repository manager rest api.
 
         Please use nexus::config::* classes instead of this one directly.
   EOS

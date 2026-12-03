@@ -12,7 +12,7 @@
 # @param group_member_names
 #   Ordered array of the (npm) member to be grouped into this repository.
 #
-# @example
+# @example A group of a hosted and a proxy repository
 #   nexus::resource::repository::npm::group { 'npm-group':
 #      group_member_names => [
 #         'npm-hosted',

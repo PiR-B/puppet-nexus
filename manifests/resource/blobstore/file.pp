@@ -19,7 +19,7 @@
 #   task of that name made by hand is left as it is). With ensure absent, the task is removed
 #   before the blobstore.
 #
-# @example
+# @example A file blobstore in the work directory
 #   nexus::resource::blobstore::file { 'apt-hosted': }
 #
 # @example Report when less than 10 GB is left on the disk of the blobstore

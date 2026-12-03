@@ -58,7 +58,7 @@
 #   The name of a routing rule (see nexus_routing_rule) that limits which requests go to the remote.
 #   Nexus refuses a rule that does not exist: the nexus_routing_rule named here is applied first.
 #
-# @example
+# @example A proxy of Docker Hub
 #   nexus::resource::repository::docker::proxy { 'docker-docker.io':
 #      proxy_remote_url => 'https://registry-1.docker.io',
 #   }

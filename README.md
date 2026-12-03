@@ -4,10 +4,25 @@ Install and configure Sonatype Nexus Repository Manager 3.
 This module was forked from [hubspot/nexus](https://forge.puppet.com/hubspot/nexus).
 
 ## Requirements of this module
-* puppet/archive
-* puppet/extlib
-* puppetlabs/device_manager (for the resources managed through the rest api)
-* puppetlabs/stdlib
+* Puppet 7 or 8 (the specs run on both)
+* puppet/archive (< 10)
+* puppet/extlib (< 9)
+* puppetlabs/device_manager (< 5, for the resources managed through the rest api)
+* puppetlabs/stdlib (< 11)
+
+### Nexus versions
+Tested against Nexus 3.88.0 and 3.98.3, Community Edition, on H2 and on PostgreSQL. The rest api resources need
+the endpoints of the public rest api (`/service/rest/v1`) that these versions have; some settings exist on newer
+versions only:
+
+| Feature | Needs |
+| --- | --- |
+| `nexus_task` | `POST /v1/tasks` (creating a task through the rest api); 3.88 and 3.98 have it |
+| `nexus_cleanup_policy` | the public endpoint of the Pro edition, else the one of the web interface (`/service/rest/internal`) |
+| `nexus::config::ssrf_protection` | the `security/ssrf-protection` setting (tested on 3.98) |
+| `nexus::config::eula` | the end user license agreement of the Community Edition; a version without it answers 404, which is tolerated |
+| `nexus::config::telemetry` | the mandatory telemetry (3.97 and later); a version without it answers 404, which is tolerated |
+| alpine and terraform repositories | the alpine and terraform formats (tested on 3.98) |
 
 ## Migration from pre 3.x versions of this module
 With version 3.0.0 we changed the default installation path from `/srv` to `/opt/sonatype`.

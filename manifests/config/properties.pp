@@ -2,7 +2,7 @@
 #
 # A description of what this class does
 #
-# @example
+# @example Included by the class nexus
 #   include nexus::config::properties
 class nexus::config::properties {
   assert_private()

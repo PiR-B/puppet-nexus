@@ -17,7 +17,7 @@
 #   Apply a list of cleanup policies to the repository. Nexus refuses a policy that does not exist:
 #   the nexus_cleanup_policy resources named here are applied first (see nexus_repository).
 #
-# @example
+# @example A hosted repository
 #   nexus::resource::repository::npm::hosted { 'npm-hosted': }
 #
 define nexus::resource::repository::npm::hosted (

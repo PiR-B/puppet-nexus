@@ -26,7 +26,7 @@
 #   Nexus refuses it together with docker_http_port, docker_https_port or docker_subdomain.
 #   Not managed when undef.
 #
-# @example
+# @example A group of a hosted and a proxy repository
 #   nexus::resource::repository::docker::group { 'docker-group':
 #      group_member_names => [
 #         'docker-hosted',
