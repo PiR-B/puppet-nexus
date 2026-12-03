@@ -14,7 +14,7 @@ module ProviderHelpers
 
   def self.included(base)
     base.let(:transport) { double('transport') } # rubocop:disable RSpec/VerifiedDoubles
-    base.let(:context) { double('context', transport: transport, err: nil, debug: nil) } # rubocop:disable RSpec/VerifiedDoubles
+    base.let(:context) { double('context', transport: transport, err: nil, debug: nil, warning: nil) } # rubocop:disable RSpec/VerifiedDoubles
 
     # Puppet's state directory of each test, where the providers record the secrets they send
     base.let(:state_directory) { Dir.mktmpdir }

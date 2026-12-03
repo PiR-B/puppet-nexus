@@ -204,4 +204,56 @@ RSpec.describe Puppet::Provider::NexusRepository::NexusRepository do
                       })
     end
   end
+
+  describe 'the calls after an update' do
+    let(:online) { { format: 'raw', attributes: { 'online' => true } } }
+
+    def update(type, should = online, is: nil)
+      allow(context).to receive(:type).and_return(double('type', feature?: true, ensurable?: true, namevars: [:name])) # rubocop:disable RSpec/VerifiedDoubles
+      allow(context).to receive(:updating).and_yield
+      if is
+        provider.set(context, 'r' => { is: is.merge(name: 'r', ensure: 'present'), should: should.merge(name: 'r', ensure: 'present', type: type) })
+      else
+        provider.update(context, 'r', should.merge(type: type))
+      end
+    end
+
+    before(:each) { allow(transport).to receive(:put_request).and_return(response({})) }
+
+    it 'are not made when Nexus refuses the update, which fails' do
+      allow(transport).to receive(:put_request).and_return(response({ 'error' => 'refused' }, success: false, code: 400))
+      expect(transport).not_to receive(:post_request)
+      expect { update('group') }.to raise_error(Puppet::ResourceError, %r{refused})
+    end
+
+    it 'forget the cache of a group and a proxy, rebuild the index of a hosted repository and a proxy' do
+      expect(transport).to receive(:post_request).with(context, 'repositories/r/invalidate-cache', '').once.and_return(response({}))
+      update('group')
+      expect(transport).to receive(:post_request).with(context, 'repositories/r/rebuild-index', '').once.and_return(response({}))
+      update('hosted')
+      expect(transport).to receive(:post_request).with(context, 'repositories/r/invalidate-cache', '').once.ordered.and_return(response({}))
+      expect(transport).to receive(:post_request).with(context, 'repositories/r/rebuild-index', '').once.ordered.and_return(response({}))
+      update('proxy')
+    end
+
+    it 'rebuild no index when only the secrets are sent again, but forget the cache of a proxy' do
+      secrets = online.merge(secrets: Puppet::Pops::Types::PSensitiveType::Sensitive.new({ 'httpClient' => { 'authentication' => { 'password' => 'rotated' } } }))
+      expect(transport).to receive(:post_request).with(context, 'repositories/r/invalidate-cache', '').once.and_return(response({}))
+      expect(transport).not_to receive(:post_request).with(context, 'repositories/r/rebuild-index', '')
+      update('proxy', secrets, is: { attributes: { 'online' => true, 'storage' => { 'blobStoreName' => 'default' } } })
+      update('hosted', secrets, is: { attributes: { 'online' => true } })
+    end
+
+    it 'rebuild the index when the attributes change' do
+      expect(transport).to receive(:post_request).with(context, 'repositories/r/rebuild-index', '').and_return(response({}))
+      update('hosted', online, is: { attributes: { 'online' => false } })
+    end
+
+    it 'report a refused one as a warning, the update itself made' do
+      allow(transport).to receive(:post_request).and_return(response('task already running', success: false, code: 409))
+      expect(context).to receive(:warning).with('r', 'rebuild-index refused by Nexus (409): task already running')
+      expect { update('hosted') }.not_to raise_error
+      expect(PuppetX::Nexus::SentSecrets.insync?('nexus_repository', 'r', nil)).to be(true)
+    end
+  end
 end
