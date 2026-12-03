@@ -138,25 +138,28 @@ class Puppet::Provider::NexusRepository::NexusRepository < Puppet::ResourceApi::
     PuppetX::Nexus::SentSecrets.sent('nexus_repository', name, should[:secrets])
   end
 
-  # Update repository settings on existing repository
+  # The repository as Nexus has it, for update: whether its attributes change or only its secrets
+  def set(context, changes)
+    @current = changes.transform_values { |change| change[:is] }
+    super
+  ensure
+    @current = nil
+  end
+
+  # Update repository settings on existing repository, then, once Nexus took the change, have a group
+  # or a proxy forget what it cached and, when the attributes changed (not the secrets alone), a hosted
+  # or a proxy repository rebuild its search index
   def update(context, name, should)
     attributes = with_secrets(should)
     attributes[:name] = name
     res = context.transport.put_request(context, "repositories/#{should[:format]}/#{should[:type]}/#{name}", attributes)
 
-    case should[:type]
-    when 'group'
-      context.transport.post_request(context, "repositories/#{name}/invalidate-cache", '')
-    when 'hosted'
-      context.transport.post_request(context, "repositories/#{name}/rebuild-index", '')
-    when 'proxy'
-      context.transport.post_request(context, "repositories/#{name}/invalidate-cache", '')
-      context.transport.post_request(context, "repositories/#{name}/rebuild-index", '')
-    end
-
     raise Puppet::ResourceError, res.body unless res.success?
 
     PuppetX::Nexus::SentSecrets.sent('nexus_repository', name, should[:secrets])
+
+    follow_up(context, name, 'invalidate-cache') if ['group', 'proxy'].include?(should[:type].to_s)
+    follow_up(context, name, 'rebuild-index') if ['hosted', 'proxy'].include?(should[:type].to_s) && attributes_changed?(name, should)
   end
 
   # Delete repository which is set to absent
@@ -180,5 +183,21 @@ class Puppet::Provider::NexusRepository::NexusRepository < Puppet::ResourceApi::
     attributes.merge(secrets) do |_key, value, secret|
       (value.is_a?(Hash) && secret.is_a?(Hash)) ? deep_merge(value, secret) : secret
     end
+  end
+
+  # Whether the attributes the manifest sets differ from the ones Nexus had before the update; unknown
+  # (update called on its own) counts as changed
+  def attributes_changed?(name, should)
+    is = @current && @current[name]
+    return true unless is.is_a?(Hash) && is[:attributes].is_a?(Hash)
+
+    !subset?(policies_sorted(stringify_keys(should[:attributes])), policies_sorted(stringify_keys(is[:attributes])))
+  end
+
+  # A follow-up Nexus refuses (a task already running, a format without a search index) does not undo
+  # the change it follows: it is a warning
+  def follow_up(context, name, action)
+    res = context.transport.post_request(context, "repositories/#{name}/#{action}", '')
+    context.warning(name, "#{action} refused by Nexus (#{res.code}): #{res.body}") unless res.success?
   end
 end

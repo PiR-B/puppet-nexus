@@ -140,6 +140,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   being removed)
 - `nexus_user`: `external_roles` given to a local user (source `default`) are refused, also in a noop run: Nexus
   (3.98.3) adds them to the roles of the user. A local user is created and updated with no external roles
+- `nexus_repository`: a refused update no longer invalidates the cache of the repository before failing; a refused
+  cache invalidation or index rebuild is reported as a warning (it was silent); an update that only sends the secrets
+  again schedules no index rebuild
 
 ## [5.0.1]
 ### Changed
