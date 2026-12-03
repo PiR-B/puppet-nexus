@@ -16,16 +16,20 @@ module Puppet::Transport # rubocop:disable Style/ClassAndModuleChildren
       verify(context)
     end
 
-    # Build the complete rest api uri. `api` is the path segment after /service/rest/: 'v1' for the
-    # public rest api, 'internal' for the endpoints the Nexus web interface uses (some settings, like
-    # cleanup policies in the community edition, have no public endpoint).
+    # Build the complete rest api uri, with the protocol and the base uri of the connection. `api` is
+    # the path segment after /service/rest/: 'v1' for the public rest api, 'internal' for the endpoints
+    # the Nexus web interface uses (some settings, like cleanup policies in the community edition, have
+    # no public endpoint).
     def build_uri(endpoint, api = 'v1')
-      URI("http://#{@connection_info[:address]}:#{@connection_info[:port]}/service/rest/#{api}/#{endpoint}")
+      URI("#{protocol}://#{@connection_info[:address]}:#{@connection_info[:port] || 8081}#{rest_base}#{api}/#{endpoint}")
     end
 
-    # Return the options hash with basic auth credentials used by the http client
+    # Return the options hash used by the http client: basic auth credentials and, over https, the
+    # certificate authorities of the system beside the ones of Puppet
     def build_options(credentials = @credentials || [@connection_info[:username], unwrap(@connection_info[:password])])
-      { basic_auth: { user: credentials[0], password: credentials[1] } }
+      options = { basic_auth: { user: credentials[0], password: credentials[1] } }
+      options[:include_system_store] = true if protocol == 'https'
+      options
     end
 
     # JSON get request against the given api endpoint
@@ -99,6 +103,19 @@ module Puppet::Transport # rubocop:disable Style/ClassAndModuleChildren
 
     def unwrap(value)
       value.respond_to?(:unwrap) ? value.unwrap : value
+    end
+
+    def protocol
+      (@connection_info[:protocol] || 'http').to_s
+    end
+
+    # The path before the api segment: the base uri of the public rest api ('/service/rest/v1/' unless
+    # Nexus runs under a context path) without its 'v1/'
+    def rest_base
+      base = (@connection_info[:uri] || '/service/rest/v1/').to_s
+      base = "/#{base}" unless base.start_with?('/')
+      base = "#{base}/" unless base.end_with?('/')
+      base.sub(%r{v1/\z}, '')
     end
 
     # A request with the credentials that work: refused (401), it is sent again with the others,

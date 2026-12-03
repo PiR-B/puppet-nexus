@@ -20,12 +20,12 @@ Puppet::ResourceApi.register_transport(
     },
     protocol: {
       type: 'Optional[Enum[http,https]]',
-      desc: 'The protocol used to connect to the rest api. Defaults to http',
+      desc: 'The protocol used to connect to the rest api. Defaults to http. Over https, the certificate is checked against the certificate authorities of Puppet and of the system.',
       default: 'http'
     },
     uri: {
       type: 'Optional[String]',
-      desc: 'The base uri of the rest api. Defaults to "/service/rest/v1/"',
+      desc: 'The base uri of the public rest api, "/service/rest/v1/" by default; "/nexus/service/rest/v1/" for a Nexus under the context path /nexus.',
       default: '/service/rest/v1/'
     },
     username: {

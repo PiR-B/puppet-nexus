@@ -19,6 +19,7 @@ RSpec.describe Puppet::Provider::NexusUser::NexusUser do
   before(:each) do
     allow(transport).to receive(:get_request).with(context, 'security/users').and_return(response([]))
     allow(transport).to receive(:build_uri).with('status').and_return(URI('http://nexus.example.com/service/rest/v1/status'))
+    allow(transport).to receive(:build_options) { |credentials| { basic_auth: { user: credentials[0], password: credentials[1] } } }
     allow(Puppet.runtime).to receive(:[]).and_call_original
     allow(Puppet.runtime).to receive(:[]).with(:http).and_return(http)
   end

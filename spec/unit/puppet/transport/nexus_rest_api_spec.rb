@@ -97,4 +97,35 @@ RSpec.describe Puppet::Transport::NexusRestApi do
     expect(File).not_to receive(:read).with(connection_info[:tmp_pw_file])
     described_class.new(context, connection_info).get_request(context, 'status')
   end
+
+  describe 'the address of the rest api' do
+    before(:each) { nexus_accepts('new-password') }
+
+    it 'is http on the given port under /service/rest/ by default' do
+      transport = described_class.new(context, connection_info)
+      expect(transport.build_uri('status').to_s).to eq('http://nexus.example.com:8081/service/rest/v1/status')
+      expect(transport.build_uri('cleanup-policies', 'internal').to_s).to eq('http://nexus.example.com:8081/service/rest/internal/cleanup-policies')
+      expect(transport.build_options(['u', 'p'])).to eq(basic_auth: { user: 'u', password: 'p' })
+    end
+
+    it 'takes the protocol, and trusts the certificate authorities of the system over https' do
+      transport = described_class.new(context, connection_info.merge(protocol: 'https', port: 8443))
+      expect(transport.build_uri('status').to_s).to eq('https://nexus.example.com:8443/service/rest/v1/status')
+      expect(transport.build_options(['u', 'p'])).to eq(basic_auth: { user: 'u', password: 'p' }, include_system_store: true)
+    end
+
+    it 'takes the base uri of a Nexus under a context path, with or without its slashes and v1' do
+      ['/nexus/service/rest/v1/', 'nexus/service/rest/v1', '/nexus/service/rest/'].each do |uri|
+        transport = described_class.new(context, connection_info.merge(uri: uri))
+        expect(transport.build_uri('status').to_s).to eq('http://nexus.example.com:8081/nexus/service/rest/v1/status')
+        expect(transport.build_uri('x', 'internal').to_s).to eq('http://nexus.example.com:8081/nexus/service/rest/internal/x')
+      end
+    end
+
+    it 'checks the login at that address' do
+      expect(http).to receive(:get).with(URI('https://nexus.example.com:8443/nexus/service/rest/v1/status'), hash_including(options: hash_including(include_system_store: true)))
+                                   .and_return(response(200))
+      described_class.new(context, connection_info.merge(protocol: 'https', port: 8443, uri: '/nexus/service/rest/v1/'))
+    end
+  end
 end
