@@ -28,7 +28,9 @@
 # @param manage_work_dir
 #   Set if this module should manage the work directory of the nexus repository manager.
 # @param manage_datastore
-#   Set if this module should manage datastore - Note that you need a licence for postgresql backend
+#   Set nexus.datastore.enabled in nexus.properties (versions before 3.71, where the data store is not
+#   the default) and, with the postgresql_* parameters, the connection to a PostgreSQL database (see
+#   nexus::config::postgresql_datastore).
 # @param purge_installations
 #   Set this option if you want old installations of nexus repository manager to get automatically deleted.
 # @param purge_default_repositories
@@ -47,12 +49,13 @@
 # @param package_name
 #   The name of the package to install. Default 'nexus'
 # @param postgresql_username
-#   Postgresql Username - Only available in Sonatype Nexus Repository Pro
+#   The user Nexus connects to PostgreSQL as. A PostgreSQL data store needs Nexus Pro, or a Community
+#   Edition that supports it (3.98.3 was tested).
 # @param postgresql_password
-#   Postgresql Password - Only available in Sonatype Nexus Repository Pro
+#   The password of that user. Give it as Sensitive to keep it out of the catalog PuppetDB stores.
 # @param postgresql_jdbcurl
-#   Postgresql jdbcUrl. Formatted as jdbc\:postgresql\://<database-host>\:<database-port>/nexus
-#   Only available in Sonatype Nexus Repository Pro
+#   The jdbc url of the database, like jdbc:postgresql://<database-host>:<database-port>/nexus (the form
+#   escaped as in the file, jdbc\:postgresql\://..., is accepted too).
 #
 # @example
 #   class{ 'nexus':
@@ -82,7 +85,7 @@ class nexus (
   Optional[Enum['java8', 'java11']] $java_runtime = undef,
   Optional[String] $package_name = undef,
   Optional[String[1]] $postgresql_username = undef,
-  Optional[String[1]] $postgresql_password = undef,
+  Optional[Variant[String[1], Sensitive[String[1]]]] $postgresql_password = undef,
   Optional[String[1]] $postgresql_jdbcurl = undef,
 ) {
   include stdlib
@@ -99,6 +102,9 @@ class nexus (
 
     Class['nexus::package'] -> Class['nexus::config::properties'] ~> Class['nexus::service']
     Class['nexus::package'] -> Class['nexus::config::vmoptions'] ~> Class['nexus::service']
+    if $manage_datastore and $postgresql_username and $postgresql_password and $postgresql_jdbcurl {
+      Class['nexus::package'] -> Class['nexus::config::postgresql_datastore']
+    }
   }
 
   contain nexus::service
