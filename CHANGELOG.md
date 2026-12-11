@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+### Added
+- The task `nexus::migrate_h2_to_postgresql` runs Sonatype's database migrator against a stopped Nexus, with the
+  checks a migration needs (Nexus stopped, the H2 file present, a Java the migrator runs on, the `public` schema
+  by default, 0 skipped records), and the README's section on migrating from H2: the order with the module's
+  `postgresql_*` parameters, and the EULA's acceptance that the migration does not carry over
+
 ## [6.0.0]
 ### Breaking changes
 - A change Nexus refuses fails the resource and the run (it was logged, and the run reported a successful change)

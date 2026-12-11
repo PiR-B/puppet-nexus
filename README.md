@@ -120,6 +120,44 @@ class { 'nexus':
 }
 ```
 
+### Migrating an existing instance from H2 to PostgreSQL
+Moving a running Nexus to PostgreSQL is a migration of its database with Sonatype's database migrator
+(`nexus-db-migrator-<version>.jar`, one per Nexus version), not only the parameters above. The task
+`nexus::migrate_h2_to_postgresql` runs it with the checks below; the order matters:
+
+1. Keep configuration management from starting Nexus during the window (`puppet agent --disable`), then stop
+   Nexus cleanly (`systemctl stop nexus`: the log says "Executed H2 SHUTDOWN command") and copy
+   `<work_dir>/db/nexus.mv.db` and `<work_dir>/etc/fabric/nexus-store.properties` aside (the way back).
+2. Run the migrator against an empty database:
+
+   ```shell
+   bolt task run nexus::migrate_h2_to_postgresql --targets nexus.example.com \
+     migrator=/var/tmp/nexus-db-migrator-3.98.3-01.jar java=/var/tmp/jdk-25-jre/bin/java \
+     jdbc_url=jdbc:postgresql://db.example.com:5432/nexus username=nexus password=<secret>
+   ```
+
+3. Only then set `manage_datastore` and the `postgresql_*` parameters, enable the agent and run it: the module
+   writes `nexus-store.properties` and restarts Nexus. Done before the migration, Nexus would start on the empty
+   database, as a new installation.
+
+What the task checks and what it found (Nexus 3.98.3-01, PostgreSQL 18):
+
+- **The migrator needs a newer Java than Nexus bundles**: the one of 3.98.3 is built for Java 25 (class file 69)
+  while Nexus ships Java 21. The task refuses a Java older than 25; give it one with `java`.
+- **The schema** is `public` by default (`schema`): Nexus uses it when its `jdbcUrl` names none. The
+  `currentSchema=nexus` of Sonatype's example fails ("no schema has been selected to create in") unless that schema
+  exists.
+- **Nexus must be stopped** (`service`, default `nexus`), and the H2 file present; the migrator runs as the owner of
+  the work directory (`user`), answers its confirmation prompt, writes its log to `<work_dir>/log/db-migrator-*.log`,
+  and the task fails unless it reports 0 skipped records.
+- **The acceptance of the Community Edition's EULA is not migrated**: on PostgreSQL every download answers 403 until
+  it is accepted again. Set `nexus::config::eula::accept: true` (harmless before, where it is already accepted): the
+  module accepts it in the run that restarts Nexus.
+- The migrator filters the Quartz job of the "Repository Evaluation Scheduler" on purpose, and queues index rebuild
+  tasks that run after the first start.
+- The way back: stop Nexus, put the H2 `nexus-store.properties` back, start it (the migrator only reads the H2 file).
+  Anything written while on PostgreSQL is lost.
+
 ### Nginx proxy
 The following is setup for using the
 [puppet/puppet-nginx](https://github.com/voxpupuli/puppet-nginx) module. Nexus

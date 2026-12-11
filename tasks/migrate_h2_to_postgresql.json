@@ -1,0 +1,47 @@
+{
+  "description": "Migrate a stopped Nexus Repository from its embedded H2 database to an empty PostgreSQL database with Sonatype's database migrator. Checks first that Nexus is stopped, the H2 file exists and the Java runs the migrator (25 or newer for 3.98).",
+  "input_method": "environment",
+  "parameters": {
+    "migrator": {
+      "description": "Path of Sonatype's migrator jar for this exact Nexus version (nexus-db-migrator-<version>.jar).",
+      "type": "String[1]"
+    },
+    "java": {
+      "description": "Path of a java binary able to run the migrator (the migrator of 3.98.3 needs Java 25; Nexus bundles 21).",
+      "type": "String[1]"
+    },
+    "jdbc_url": {
+      "description": "The database, without credentials: jdbc:postgresql://<host>:<port>/<database>.",
+      "type": "Pattern[/\\Ajdbc:postgresql:\\/\\/[^?]+\\z/]"
+    },
+    "username": {
+      "description": "The PostgreSQL user Nexus will use.",
+      "type": "String[1]"
+    },
+    "password": {
+      "description": "Its password.",
+      "type": "String[1]",
+      "sensitive": true
+    },
+    "schema": {
+      "description": "The schema to write to: the one Nexus will use (public when its jdbcUrl names none). Sonatype's example 'nexus' only works if that schema exists.",
+      "type": "Optional[String[1]]"
+    },
+    "work_dir": {
+      "description": "Nexus's work directory (the H2 file is <work_dir>/db/nexus.mv.db).",
+      "type": "Optional[String[1]]"
+    },
+    "user": {
+      "description": "The system user that owns the work directory; the migrator runs as this user.",
+      "type": "Optional[String[1]]"
+    },
+    "service": {
+      "description": "The systemd unit of Nexus, which must be stopped. Empty: no check (Nexus not run by systemd).",
+      "type": "Optional[String]"
+    },
+    "max_memory": {
+      "description": "The migrator's Java heap (-Xmx).",
+      "type": "Optional[String[1]]"
+    }
+  }
+}
