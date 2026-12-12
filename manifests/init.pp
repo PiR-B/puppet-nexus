@@ -56,6 +56,9 @@
 # @param postgresql_jdbcurl
 #   The jdbc url of the database, like jdbc:postgresql://<database-host>:<database-port>/nexus (the form
 #   escaped as in the file, jdbc\:postgresql\://..., is accepted too).
+# @param postgresql_maximum_pool_size
+#   The most connections Nexus opens to its database (maximumPoolSize). Unset, the file keeps what it
+#   has, and Nexus 3.98 opens 100 (and keeps them open, idle), plus a few outside the pool.
 #
 # @example A version to install
 #   class{ 'nexus':
@@ -87,6 +90,7 @@ class nexus (
   Optional[String[1]] $postgresql_username = undef,
   Optional[Variant[String[1], Sensitive[String[1]]]] $postgresql_password = undef,
   Optional[String[1]] $postgresql_jdbcurl = undef,
+  Optional[Integer[1]] $postgresql_maximum_pool_size = undef,
 ) {
   include stdlib
 

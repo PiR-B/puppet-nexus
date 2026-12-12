@@ -120,6 +120,10 @@ class { 'nexus':
 }
 ```
 
+Nexus 3.98 opens 100 connections to its database and keeps them open, idle, plus a few outside its pool: on a
+PostgreSQL shared with other applications that is often most of `max_connections`. `postgresql_maximum_pool_size`
+sets `maximumPoolSize` in the same file (40 gave 43 connections instead of 103; a change restarts Nexus).
+
 ### Migrating an existing instance from H2 to PostgreSQL
 Moving a running Nexus to PostgreSQL is a migration of its database with Sonatype's database migrator
 (`nexus-db-migrator-<version>.jar`, one per Nexus version), not only the parameters above. The task

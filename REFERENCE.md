@@ -139,6 +139,7 @@ The following parameters are available in the `nexus` class:
 * [`postgresql_username`](#-nexus--postgresql_username)
 * [`postgresql_password`](#-nexus--postgresql_password)
 * [`postgresql_jdbcurl`](#-nexus--postgresql_jdbcurl)
+* [`postgresql_maximum_pool_size`](#-nexus--postgresql_maximum_pool_size)
 
 ##### <a name="-nexus--download_folder"></a>`download_folder`
 
@@ -300,6 +301,15 @@ Data type: `Optional[String[1]]`
 
 The jdbc url of the database, like jdbc:postgresql://<database-host>:<database-port>/nexus (the form
 escaped as in the file, jdbc\:postgresql\://..., is accepted too).
+
+Default value: `undef`
+
+##### <a name="-nexus--postgresql_maximum_pool_size"></a>`postgresql_maximum_pool_size`
+
+Data type: `Optional[Integer[1]]`
+
+The most connections Nexus opens to its database (maximumPoolSize). Unset, the file keeps what it
+has, and Nexus 3.98 opens 100 (and keeps them open, idle), plus a few outside the pool.
 
 Default value: `undef`
 

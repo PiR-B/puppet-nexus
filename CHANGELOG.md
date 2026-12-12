@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+- `postgresql_maximum_pool_size` sets the size of the pool of connections of Nexus to PostgreSQL (`maximumPoolSize`
+  in `nexus-store.properties`); unset, Nexus 3.98 opens 100
 - The task `nexus::migrate_h2_to_postgresql` runs Sonatype's database migrator against a stopped Nexus, with the
   checks a migration needs (Nexus stopped, the H2 file present, a Java the migrator runs on, the `public` schema
   by default, 0 skipped records), and the README's section on migrating from H2: the order with the module's

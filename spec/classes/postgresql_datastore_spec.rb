@@ -45,6 +45,25 @@ describe 'nexus', type: :class do
     end
   end
 
+  context 'with the size of the connection pool' do
+    let(:params) { datastore.merge('postgresql_password' => sensitive('Secr3t-pw'), 'postgresql_maximum_pool_size' => 40) }
+
+    it { is_expected.to compile.with_all_deps }
+
+    it 'sets maximumPoolSize with the connection' do
+      is_expected.to contain_nexus_store_properties(store_file).with(
+        properties: { 'name' => 'nexus', 'type' => 'jdbc', 'jdbcUrl' => 'jdbc:postgresql://db.example.com:5432/nexus', 'username' => 'nexus',
+                      'maximumPoolSize' => '40' },
+      ).that_notifies('Class[nexus::service]')
+    end
+  end
+
+  context 'with a pool size of 0' do
+    let(:params) { datastore.merge('postgresql_password' => sensitive('Secr3t-pw'), 'postgresql_maximum_pool_size' => 0) }
+
+    it { is_expected.to compile.and_raise_error(%r{postgresql_maximum_pool_size}) }
+  end
+
   context 'with a PostgreSQL data store and its password as a String' do
     let(:params) { datastore.merge('postgresql_password' => 'Secr3t-pw') }
 
