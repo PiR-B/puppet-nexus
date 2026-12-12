@@ -153,6 +153,11 @@ What the task checks and what it found (Nexus 3.98.3-01, PostgreSQL 18):
 - **The acceptance of the Community Edition's EULA is not migrated**: on PostgreSQL every download answers 403 until
   it is accepted again. Set `nexus::config::eula::accept: true` (harmless before, where it is already accepted): the
   module accepts it in the run that restarts Nexus.
+- **Nor is the mandatory telemetry acknowledgement** (3.97+; without it the instance turns read-only after 30 days):
+  `nexus::config::telemetry` acknowledges it again in the same run. Both were reproduced on a fresh 3.98.3-01
+  migrated with the task; the active realms, the anonymous access and the truststore came through. On a long-lived
+  instance a truststore certificate was missing as well (not reproduced): run the agent right after Nexus starts on
+  PostgreSQL, and check by hand what the module does not manage.
 - The migrator filters the Quartz job of the "Repository Evaluation Scheduler" on purpose, and queues index rebuild
   tasks that run after the first start.
 - The way back: stop Nexus, put the H2 `nexus-store.properties` back, start it (the migrator only reads the H2 file).

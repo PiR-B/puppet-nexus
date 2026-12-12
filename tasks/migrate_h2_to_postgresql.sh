@@ -63,4 +63,4 @@ fi
 
 printf '{"migrated": %s, "skipped": %s, "filtered": %s, "seconds": %s, "log": "%s", "next": "%s"}\n' \
   "${migrated:-0}" "${skipped:-0}" "${filtered:-0}" "$took" "$log" \
-  "point Nexus at PostgreSQL (manage_datastore and the postgresql_* parameters), accept the EULA again (nexus::config::eula), start it"
+  "point Nexus at PostgreSQL (manage_datastore and the postgresql_* parameters), start it, and run the agent: the EULA and the telemetry acknowledgement are not migrated (nexus::config::eula, nexus::config::telemetry)"
