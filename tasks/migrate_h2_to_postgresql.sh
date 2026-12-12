@@ -28,7 +28,7 @@ major=$("$java" -version 2>&1 | sed -nE '1s/.*version "([0-9]+).*/\1/p')
 [ -n "$major" ] && [ "$major" -ge 25 ] || fail "$java is Java ${major:-unknown}: the migrator needs 25 or newer"
 runuser -u "$run_as" -- test -r "$migrator" || fail "$run_as cannot read $migrator"
 
-# The password goes into the URL's query: percent-encode everything but unreserved characters.
+# The URL's query values: percent-encode everything but unreserved characters.
 encode() {
   local s="$1" out="" c i
   for ((i = 0; i < ${#s}; i++)); do
@@ -40,14 +40,26 @@ encode() {
   done
   printf '%s' "$out"
 }
-url="${jdbc_url}?user=$(encode "$username")&password=$(encode "$password")&currentSchema=$(encode "$schema")"
+url="${jdbc_url}?user=$(encode "$username")&currentSchema=$(encode "$schema")"
+
+# The password reaches the JDBC driver through a password file (PGPASSFILE), never the command line, which
+# every local user can read while the migrator runs. The file is the run's own, readable by the migrator's
+# user only, and removed when the task ends.
+case "$password" in *$'\n'*) fail "the password holds a newline, which a password file cannot carry" ;; esac
+pgpass_field() { printf '%s' "$1" | sed 's/[\\:]/\\&/g'; }
+pgpass=$(mktemp) || fail "cannot create a password file"
+trap 'rm -f "$pgpass"' EXIT
+if ! printf '*:*:*:%s:%s\n' "$(pgpass_field "$username")" "$(pgpass_field "$password")" > "$pgpass" ||
+  ! chown "$run_as" "$pgpass"; then
+  fail "cannot write the password file for $run_as"
+fi
 
 log="$work_dir/log/db-migrator-$(date +%Y%m%d-%H%M%S).log"
 mkdir -p "$work_dir/log"
 touch "$log" && chown "$run_as" "$log" && chmod 0640 "$log"
 start=$(date +%s)
 # The migrator asks "Do you want to continue [y/n]?" on stdin. No pipefail: yes(1) ends on SIGPIPE.
-(cd "$work_dir/db" && yes y | runuser -u "$run_as" -- "$java" "-Xmx$max_memory" -jar "$migrator" \
+(cd "$work_dir/db" && yes y | PGPASSFILE="$pgpass" runuser -u "$run_as" -- "$java" "-Xmx$max_memory" -jar "$migrator" \
   --migration_type=h2_to_postgres --yes --db_url="$url") > "$log" 2>&1
 rc=$?
 took=$(($(date +%s) - start))
@@ -56,7 +68,7 @@ migrated=$(sed -nE 's/.* ([0-9]+) records were migrated.*/\1/p' "$log" | tail -1
 skipped=$(sed -nE 's/.* ([0-9]+) records were skipped.*/\1/p' "$log" | tail -1)
 filtered=$(sed -nE 's/.* ([0-9]+) records were filtered.*/\1/p' "$log" | tail -1)
 if [ $rc -ne 0 ] || ! grep -q 'Migration job finished' "$log"; then
-  cause=$(grep -m1 -oE 'ERROR: [^;]*' "$log" || grep -m1 -E 'ERROR|Exception' "$log")
+  cause=$(grep -m1 -oE '(FATAL|ERROR): [^;]*' "$log" || grep -m1 -E 'ERROR|Exception' "$log")
   fail "the migrator failed (rc $rc), see $log: $(printf '%s' "$cause" | cut -c1-200)"
 fi
 [ "${skipped:-1}" = 0 ] || fail "the migrator skipped ${skipped:-an unknown number of} records, see $log"

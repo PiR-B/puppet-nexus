@@ -19,7 +19,7 @@
       "type": "String[1]"
     },
     "password": {
-      "description": "Its password.",
+      "description": "Its password. Given to the JDBC driver in a password file of the run (PGPASSFILE), never on the migrator's command line.",
       "type": "String[1]",
       "sensitive": true
     },
