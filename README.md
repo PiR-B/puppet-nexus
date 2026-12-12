@@ -154,11 +154,14 @@ What the task checks and what it found (Nexus 3.98.3-01, PostgreSQL 18):
 - **Nexus must be stopped** (`service`, default `nexus`), and the H2 file present; the migrator runs as the owner of
   the work directory (`user`), answers its confirmation prompt, writes its log to `<work_dir>/log/db-migrator-*.log`,
   and the task fails unless it reports 0 skipped records.
+- **The password stays off the command line**: the migrator's JDBC driver reads it from a password file of the run
+  (`PGPASSFILE`, readable by `user` only, removed when the task ends), so `ps` never shows it.
 - **The acceptance of the Community Edition's EULA is not migrated**: on PostgreSQL every download answers 403 until
   it is accepted again. Set `nexus::config::eula::accept: true` (harmless before, where it is already accepted): the
   module accepts it in the run that restarts Nexus.
-- **Nor is the mandatory telemetry acknowledgement** (3.97+; without it the instance turns read-only after 30 days):
-  `nexus::config::telemetry` acknowledges it again in the same run. Both were reproduced on a fresh 3.98.3-01
+- **Nor is the mandatory telemetry acknowledgement** (3.97+): `nexus::config::telemetry` acknowledges it again in
+  the same run. What turns an instance read-only is not the acknowledgement but its telemetry uploads failing for
+  too long (30 days in 3.98, see "Upgrading Nexus"). Both were reproduced on a fresh 3.98.3-01
   migrated with the task; the active realms, the anonymous access and the truststore came through. On a long-lived
   instance a truststore certificate was missing as well (not reproduced): run the agent right after Nexus starts on
   PostgreSQL, and check by hand what the module does not manage.
@@ -216,7 +219,8 @@ full disk) is done again by the next run, and Nexus is not restarted on a partia
   User License Agreement") until its end user license agreement is accepted: see `nexus::config::eula`. An
   upgraded instance keeps the state it had.
 * From 3.97, the telemetry is mandatory: an administrator must acknowledge it (`nexus::config::telemetry`)
-  and its uploads must succeed, or the instance becomes read-only after a grace period (30 days in 3.98).
+  and its uploads must succeed: after a grace period of failed uploads (30 days in 3.98), the instance becomes
+  read-only.
   Nexus needs outbound HTTPS to `nxrm.telemetry.sonatype.com` (the uploads) and
   `license.telemetry.sonatype.com` (the signing key).
 * `download_folder` defaults to the install root. That filesystem must hold the archive (about 525 MB for
