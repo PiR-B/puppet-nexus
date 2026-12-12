@@ -372,7 +372,7 @@ describe 'nexus', type: :class do
         end
 
         it 'manages the service' do
-          is_expected.to contain_file('/lib/systemd/system/nexus.service')
+          is_expected.to contain_file('/lib/systemd/system/nexus.service').with_content(%r{^SuccessExitStatus=143$})
           is_expected.to contain_service('nexus').with(
             'ensure' => 'running',
             'enable' => true,

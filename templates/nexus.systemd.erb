@@ -11,6 +11,8 @@ ExecStop=<%= scope.lookupvar('nexus::package::install_dir') %>/bin/nexus stop
 User=<%= scope.lookupvar('nexus::user') %>
 Group=<%= scope.lookupvar('nexus::group') %>
 Restart=on-abort
+# Java exits 143 when stopped by SIGTERM: a clean stop, not a failure.
+SuccessExitStatus=143
 
 [Install]
 WantedBy=multi-user.target
